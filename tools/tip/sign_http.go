@@ -53,13 +53,13 @@ func validateSigningServer(raw string) (string, error) {
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return "", fmt.Errorf("invalid signing server URL %q", raw)
 	}
-	host := strings.ToLower(u.Hostname())
-	isLoopback := host == "127.0.0.1" || host == "::1" || host == "localhost"
-	if u.Scheme != "https" && !(u.Scheme == "http" && isLoopback) {
+	if u.Scheme != "https" {
 		return "", fmt.Errorf("signing server URL %q must use https", raw)
 	}
 	return strings.TrimSuffix(u.String(), "/"), nil
 }
+
+var signHTTPTransport http.RoundTripper
 
 func signManifest(server, token string, req signManifestRequest) (signManifestResponse, error) {
 	baseURL, err := validateSigningServer(server)
@@ -90,7 +90,8 @@ func signManifest(server, token string, req signManifestRequest) (signManifestRe
 
 func doHTTP(req *http.Request) ([]byte, error) {
 	client := &http.Client{
-		Timeout: time.Minute,
+		Timeout:   time.Minute,
+		Transport: signHTTPTransport,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return errors.New("redirects are not allowed")
 		},

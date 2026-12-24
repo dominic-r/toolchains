@@ -72,7 +72,7 @@ func TestSignWithTokenFile(t *testing.T) {
 	}
 	envelope := `{"format":"d5.manifest-attestation.v1","artifacts":[{"file":"` + archive + `","sha256":"` + sum + `"}]}` + "\n"
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req signManifestRequest
 		if r.URL.Path != signManifestPath || r.Header.Get("Authorization") != "" ||
 			json.NewDecoder(r.Body).Decode(&req) != nil || req.Key != "spot-bearer-token" ||
@@ -84,6 +84,9 @@ func TestSignWithTokenFile(t *testing.T) {
 		_, _ = io.WriteString(w, xssiPrefix+string(resp))
 	}))
 	defer srv.Close()
+	prevTransport := signHTTPTransport
+	signHTTPTransport = srv.Client().Transport
+	t.Cleanup(func() { signHTTPTransport = prevTransport })
 
 	out := filepath.Join(t.TempDir(), "attestation.d5.json")
 	err = sign(signOptions{
