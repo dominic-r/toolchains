@@ -33,16 +33,33 @@ _tip_env_repo = repository_rule(
 
 _UPSTREAM_BUILD_FILES = ["BUILD", "BUILD.bazel", "WORKSPACE", "WORKSPACE.bazel", "MODULE.bazel", "REPO.bazel"]
 
+_HEX_CHARS = "0123456789abcdef"
+
+def _is_lower_hex(s, length):
+    if len(s) != length:
+        return False
+    for i in range(length):
+        if s[i] not in _HEX_CHARS:
+            return False
+    return True
+
 def _upstream_tree_impl(rctx):
     sha = rctx.attr.default_sha
     sha256 = rctx.attr.default_sha256
     if rctx.getenv("TIP_TARGET", "") == rctx.attr.target:
-        override_sha = rctx.getenv("TIP_UPSTREAM_SHA", "")
+        override_sha = rctx.getenv("TIP_UPSTREAM_SHA", "").strip()
         if override_sha:
+            if not _is_lower_hex(override_sha, 40):
+                fail("TIP_UPSTREAM_SHA for %s must be a 40-char lowercase hex commit SHA, got %r" % (rctx.attr.target, override_sha))
+            override_sha256 = rctx.getenv("TIP_UPSTREAM_SHA256", "").strip()
+            if not _is_lower_hex(override_sha256, 64):
+                fail("TIP_UPSTREAM_SHA256 for %s must be a 64-char lowercase hex digest when overriding TIP_UPSTREAM_SHA" % rctx.attr.target)
             sha = override_sha
-            sha256 = rctx.getenv("TIP_UPSTREAM_SHA256", "")
-    if not sha256:
-        fail("%s at %s lacks a pinned sha256 in targets/sources.json (or TIP_UPSTREAM_SHA256)" % (rctx.attr.repo, sha))
+            sha256 = override_sha256
+    if not _is_lower_hex(sha, 40):
+        fail("%s has invalid commit SHA %r (want 40 lowercase hex chars)" % (rctx.attr.repo, sha))
+    if not _is_lower_hex(sha256, 64):
+        fail("%s at %s lacks a valid 64-char hex sha256 in targets/sources.json (or TIP_UPSTREAM_SHA256)" % (rctx.attr.repo, sha))
     if rctx.attr.preserve_archive:
         rctx.download(
             url = "https://github.com/%s/archive/%s.tar.gz" % (rctx.attr.repo, sha),
@@ -102,8 +119,8 @@ def _lean_release_impl(rctx):
         sha256 = json.decode(resolved).get(rctx.attr.asset, "")
         if not sha256:
             fail("TIP_LEAN_SHA256S has no %s" % rctx.attr.asset)
-    if not sha256:
-        fail("targets/lean/sha256.json has no %s; run tip-updater bump" % rctx.attr.asset)
+    if not _is_lower_hex(sha256, 64):
+        fail("targets/lean/sha256.json has no valid 64-char hex sha256 for %s; run tip-updater bump" % rctx.attr.asset)
     rctx.download_and_extract(
         url = "https://github.com/leanprover/lean4/releases/download/%s/%s" % (rctx.attr.tag, rctx.attr.asset),
         sha256 = sha256,
