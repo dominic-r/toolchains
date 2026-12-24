@@ -1,22 +1,26 @@
 {
   "buf": {
     "repo": "bufbuild/buf",
-    "sha": "494aebd61a97f37ecc89458445b1a659d9d23633",
+    "sha": "357966923b498369c3f45cd7e3e0c093f98a5118",
+    "sha256": "266355a3bb7b6f43280bb0d0df149bd9fb0140ad2b3b2661cddd9ff81ff16ec7",
     "delete": [
       "private/pkg/storage/storagetesting/testdata/symlink_loop"
     ]
   },
   "caddy": {
     "repo": "caddyserver/caddy",
-    "sha": "5e8b49ad6fd12e6509f48b92b66b8c1416917f09"
+    "sha": "5d7ae8cad6598afddddab8fe68dcae058d67b0d6",
+    "sha256": "8d1fdbdf8e5d67524d52126ad710ca18522486a2d8f109375c4235e915d01cb3"
   },
   "copybara": {
     "repo": "google/copybara",
-    "sha": "1915ee679fd7eb7de72c2c6d346d63f68a963b1e"
+    "sha": "1915ee679fd7eb7de72c2c6d346d63f68a963b1e",
+    "sha256": "783be7423f9389e1e0e9eb92adbb251cda7e9524ebf0b9285858e7a853832e53"
   },
   "esbuild": {
     "repo": "evanw/esbuild",
-    "sha": "f6058f8364fe7ab91ca57a83e02577ed74c9cae4"
+    "sha": "f6058f8364fe7ab91ca57a83e02577ed74c9cae4",
+    "sha256": "6a5b6ac268dc38483da9d2d684f7cd327e714d795da0f4956678554a039e3fa2"
   },
   "git": {
     "repo": "git/git",
@@ -27,82 +31,100 @@
   },
   "go": {
     "repo": "golang/go",
-    "sha": "203c30e5a71d9c7be4c271af79364a1120c6c541",
-    "sha256": "75f820aaa62ab5f235090c423979fb2ec34bd133d2310900600e401a3633e577"
+    "sha": "d202d3e015894fd6c6157e661238197cd142d12c",
+    "sha256": "d99f0d488a256d86091e9d71bebef467e046ac47894adf789f51f8307817db63"
   },
   "jdk": {
     "repo": "openjdk/jdk25u",
-    "sha": "d17dc611d056e915062e13404c1f6c7a15dfe6e7"
+    "sha": "d17dc611d056e915062e13404c1f6c7a15dfe6e7",
+    "sha256": "aafa3544c33c027f3f46b35bfcd0df2dbccdbb22a6d80d7d89c7ce6cbf291ea6"
   },
   "llvm": {
     "repo": "llvm/llvm-project",
-    "sha": "6998be03229762fa41b5e9ae295142a8d7fb0660"
+    "sha": "1da2075471d930429069bba63849b1dd03f2524c",
+    "sha256": "08a0b8445d5a624fcc3d93966d391dfbdc863b05e419370f4d5f4884029397a5"
   },
   "node": {
     "repo": "nodejs/node",
-    "sha": "1083142e4894beb5806100513770aabcba93f52b"
+    "sha": "2315006bd65ce19a776c8076698a03320358e076",
+    "sha256": "4cb9894364db3c070fba38ad8ac4451bc300ccc35a5c36d78f700086639646b5"
   },
   "oxlint": {
     "repo": "oxc-project/oxc",
-    "sha": "3a37c6d4f39e369d771c836ffe8a701adeffb2c6"
+    "sha": "2ba6bee99de1c86c3adb79516e646f0e194f1914",
+    "sha256": "db7f17ff2346b3c22ab5c5f9e58b4fa8d36e7edbaf4817f7543bf6b86df5f715"
   },
   "pebble": {
     "repo": "letsencrypt/pebble",
-    "sha": "e06fce8a9af1e101bbad86ee22601bdac30377e5"
+    "sha": "e06fce8a9af1e101bbad86ee22601bdac30377e5",
+    "sha256": "c3d9fa36b367d80b727c0e4cb23f8d6279de34a5795844cd15f8bdcf272782cc"
   },
   "pgbouncer": {
     "repo": "pgbouncer/pgbouncer",
-    "sha": "edbf639307eaa27dcf1ae38363f7032baaaed920"
+    "sha": "edbf639307eaa27dcf1ae38363f7032baaaed920",
+    "sha256": "c0cf3b5c02e6013d28b0c3379d02d30943c8838c75c4baae1331fcaf80518283"
   },
   "protoc": {
     "repo": "protocolbuffers/protobuf",
-    "sha": "2c74169b34066ceb8ddb6b882fcb3fb32d737a55"
+    "sha": "b79e03025205c47871f021088bc632c70af9512c",
+    "sha256": "0429f06c8aa71b9f0048551bc9dd1ff35f88845e2657a78a9bbdc618637f351e"
   },
   "quickjs": {
     "repo": "quickjs-ng/quickjs",
-    "sha": "d7215b0ad3fc2c562e8317fd9bca058fd4863804"
+    "sha": "1be9d97be830a174ac53ff64fa3d819d264c62df",
+    "sha256": "c557a3e5df12ad4d25919b6e09d850ec4e62ad43e7b6690a832d090a25c7bb51"
   },
   "restic": {
     "repo": "restic/restic",
-    "sha": "9c88ff768f10c192dc6a87619a65a16374080e33"
+    "sha": "c1812b9fb6f13c8ca8ba9edc47af12fb32da57ca",
+    "sha256": "27d6f3e278de209771d0bd651cc102235e0b6cb766846805f15b689d00e9fa3d"
   },
   "rust": {
     "repo": "rust-lang/rust",
-    "sha": "7e1da703d5746375a7ec01669c778dc0e2246c35"
+    "sha": "33686a574337fa6c456e59b2b2acad2fc35d68c5",
+    "sha256": "2b46294262270e8d7515aa9da9deaa049dced9f69bbf00dea9e2ca06970f156e"
   },
   "swc": {
     "repo": "swc-project/swc",
-    "sha": "65fc676f591025c3cdd388a7fb2f152235473344"
+    "sha": "65fc676f591025c3cdd388a7fb2f152235473344",
+    "sha256": "97a21084ab0ee2ec0c342bb41f5b736daf24fe785d4b2269eed7a346526d4ee1"
   },
   "tailscale": {
     "repo": "tailscale/tailscale",
-    "sha": "71dd0c84df5ff1b85cbe07bf5bdcef1a51b48238"
+    "sha": "71dd0c84df5ff1b85cbe07bf5bdcef1a51b48238",
+    "sha256": "3efaa30fea472ef4281fa314aefa88c1e6af48ba690c57e56df45c0767e86d5a"
   },
   "tesseract": {
     "repo": "tesseract-ocr/tesseract",
-    "sha": "4292f6890aa86ef64eba32090358f40f69dd6d28",
+    "sha": "c96141d36dcc34fc3da28d7d31abca9f36f721be",
+    "sha256": "39861945dc59369408be1dccc399476e6560f321182a8406b5fc30a3ecf9ff1c",
     "patches": [
       "wasi.patch"
     ]
   },
   "typst": {
     "repo": "typst/typst",
-    "sha": "172df910adba27499c471d187b2b4461ea109828"
+    "sha": "172df910adba27499c471d187b2b4461ea109828",
+    "sha256": "bae55132ac1c626e7b2493856989787d7224f55f74157c2543fba47248a64429"
   },
   "victorialogs": {
     "repo": "VictoriaMetrics/VictoriaLogs",
-    "sha": "776f2139246cbc63b0a2bbaa91027f6af05654ba"
+    "sha": "b3b047aba68bf4c816431f220751545969813615",
+    "sha256": "a920ca039fadbede9474049fa98c93c3ecaac78d4383df3ea0a200233e560435"
   },
   "victoriametrics": {
     "repo": "VictoriaMetrics/VictoriaMetrics",
-    "sha": "902a7d89c61648426ddf12cf2630e2fda417a92c"
+    "sha": "dc941f10a3c03c11f20aad378fb9d73b340ee0a9",
+    "sha256": "edb6d061364ad69738772059ea877ad46672aac335b129ff3825cf07aefd3fd1"
   },
   "zig": {
     "repo": "ziglang/zig",
-    "sha": "18ce961fca33704095d3d09ddbc34703164812d0"
+    "sha": "18ce961fca33704095d3d09ddbc34703164812d0",
+    "sha256": "b53f1228563d9de29d49ed4ba366e2cbd5754588b564e270ba1b52469ec67238"
   },
   "zoekt": {
     "repo": "sourcegraph/zoekt",
-    "sha": "5405482efa8700113962a0ea3a9522956478c5c6"
+    "sha": "5405482efa8700113962a0ea3a9522956478c5c6",
+    "sha256": "04da45f15c74e5ce96683661e65b25492578a0b34d4f4a511c57280ed453cd04"
   }
 }
