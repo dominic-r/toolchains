@@ -245,7 +245,11 @@ func replaceDir(src, dst string) error {
 }
 
 func copyDirTree(src, dst string) error {
-	srcAbs, err := filepath.Abs(src)
+	srcAbs, err := filepath.EvalSymlinks(src)
+	if err != nil {
+		return err
+	}
+	srcAbs, err = filepath.Abs(srcAbs)
 	if err != nil {
 		return err
 	}
