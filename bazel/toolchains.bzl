@@ -43,9 +43,27 @@ _tip_go_repo = repository_rule(
     },
 )
 
+def _chmod_exec_paths(rctx, rel_paths):
+    targets = []
+    for rel in rel_paths:
+        p = rctx.path(rel)
+        if not p.exists:
+            continue
+        if p.is_dir:
+            for entry in p.readdir():
+                if not entry.is_dir:
+                    targets.append(str(entry))
+        else:
+            targets.append(str(p))
+    if not targets:
+        return
+    res = rctx.execute(["chmod", "+x", "--"] + targets)
+    if res.return_code != 0:
+        fail("chmod +x failed (%d): %s" % (res.return_code, res.stderr))
+
 def _tip_jdk_impl(rctx):
     rctx.download_and_extract(url = rctx.attr.url, sha256 = rctx.attr.sha256, stripPrefix = "jdk")
-    rctx.execute(["bash", "-c", "chmod +x bin/* lib/jspawnhelper 2>/dev/null || true"])
+    _chmod_exec_paths(rctx, ["bin", "lib/jspawnhelper"])
     rctx.file("BUILD.bazel", """package(default_visibility = ["//visibility:public"])
 
 filegroup(
@@ -78,7 +96,13 @@ filegroup(
 """)
         return
     rctx.download_and_extract(url = rctx.attr.url, sha256 = rctx.attr.sha256, stripPrefix = "rust")
-    rctx.execute(["bash", "-c", "chmod +x bin/* lib/rustlib/*/bin/* 2>/dev/null || true"])
+    rust_exec_dirs = ["bin"]
+    rustlib = rctx.path("lib/rustlib")
+    if rustlib.exists and rustlib.is_dir:
+        for triple in rustlib.readdir():
+            if triple.is_dir:
+                rust_exec_dirs.append("lib/rustlib/%s/bin" % triple.basename)
+    _chmod_exec_paths(rctx, rust_exec_dirs)
     rctx.file("info.bzl", "HAS_TIP_RUST = True\n")
     rctx.file("BUILD.bazel", """package(default_visibility = ["//visibility:public"])
 
