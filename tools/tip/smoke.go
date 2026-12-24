@@ -121,23 +121,25 @@ func (c smokeCheck) validate() error {
 }
 
 func (c smokeCheck) run(tree string) error {
-	if c.File != "" {
-		_, err := os.Stat(filepath.Join(tree, c.File))
-		return err
-	}
-	if c.Wasm != "" {
-		return c.checkWasm(tree)
-	}
-	if !filepath.IsLocal(c.Run[0]) {
-		return fmt.Errorf("run binary %q must stay inside archive root", c.Run[0])
-	}
 	root, err := os.OpenRoot(tree)
 	if err != nil {
 		return err
 	}
-	_, lerr := root.Lstat(c.Run[0])
-	_ = root.Close()
-	if lerr != nil {
+	defer root.Close()
+	if c.File != "" {
+		if !filepath.IsLocal(c.File) {
+			return fmt.Errorf("file %q escapes archive root", c.File)
+		}
+		_, err := root.Stat(c.File)
+		return err
+	}
+	if c.Wasm != "" {
+		return c.checkWasm(root)
+	}
+	if !filepath.IsLocal(c.Run[0]) {
+		return fmt.Errorf("run binary %q must stay inside archive root", c.Run[0])
+	}
+	if _, lerr := root.Lstat(c.Run[0]); lerr != nil {
 		return fmt.Errorf("run binary %q: %w", c.Run[0], lerr)
 	}
 	binPath := filepath.Join(tree, c.Run[0])
@@ -162,7 +164,7 @@ func (c smokeCheck) run(tree string) error {
 			return fmt.Errorf("stdout %q, want %q", got, want)
 		}
 	case c.StdoutFile != "":
-		data, err := os.ReadFile(filepath.Join(tree, c.StdoutFile))
+		data, err := readRootFile(root, c.StdoutFile, 1<<20)
 		if err != nil {
 			return err
 		}
@@ -175,8 +177,34 @@ func (c smokeCheck) run(tree string) error {
 	return nil
 }
 
-func (c smokeCheck) checkWasm(tree string) error {
-	module, err := os.ReadFile(filepath.Join(tree, c.Wasm))
+func readRootFile(root *os.Root, rel string, maxBytes int64) ([]byte, error) {
+	if !filepath.IsLocal(rel) {
+		return nil, fmt.Errorf("path %q escapes archive root", rel)
+	}
+	f, err := root.Open(rel)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file", rel)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("%s exceeds %d byte limit", rel, maxBytes)
+	}
+	return data, nil
+}
+
+func (c smokeCheck) checkWasm(root *os.Root) error {
+	module, err := readRootFile(root, c.Wasm, 64<<20)
 	if err != nil {
 		return err
 	}
