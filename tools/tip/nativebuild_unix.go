@@ -189,15 +189,20 @@ func buildRust(o nativeOpts, workDir string) error {
 		env = prependPathEnv(env, extraPath...)
 	}
 	rustSrc := o.srcDir
-	if sha := strings.TrimSpace(o.upstreamSHA); sha != "" {
-		if strings.HasPrefix(sha, "-") || strings.ContainsAny(sha, " \t\r\n") {
-			return fmt.Errorf("invalid rust upstream SHA %q", sha)
+	if sha := strings.ToLower(strings.TrimSpace(o.upstreamSHA)); sha != "" {
+		if !isLowerHexSHA(sha, 40) {
+			return fmt.Errorf("invalid rust upstream SHA %q: want 40 hex chars", sha)
 		}
 		rustSrc = filepath.Join(workDir, "rust-src")
 		if err := os.MkdirAll(rustSrc, 0o755); err != nil {
 			return err
 		}
-		safeGit := []string{"-c", "core.hooksPath=/dev/null", "-c", "protocol.file.allow=user"}
+		safeGit := []string{
+			"-c", "core.hooksPath=/dev/null",
+			"-c", "core.fsmonitor=false",
+			"-c", "protocol.allow=never",
+			"-c", "protocol.https.allow=always",
+		}
 		for _, args := range [][]string{
 			{"init", "-q"},
 			{"remote", "add", "origin", "https://github.com/rust-lang/rust.git"},
@@ -223,4 +228,17 @@ func buildRust(o nativeOpts, workDir string) error {
 		return err
 	}
 	return replaceDir(stageDir, o.outDir)
+}
+
+func isLowerHexSHA(s string, length int) bool {
+	if len(s) != length {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return false
+		}
+	}
+	return true
 }
