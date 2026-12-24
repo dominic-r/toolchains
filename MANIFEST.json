@@ -3,9 +3,9 @@
   "base_url": "https://toolchains.d5static.ca",
   "signing_service": "https://signing.d5apis.ca",
   "release": "r20261224.1",
-  "cl": "cl/175219",
-  "rev": "603c41692",
-  "built_at": "2026-12-24T20:03:18Z",
+  "cl": "cl/175230",
+  "rev": "5ded4de32",
+  "built_at": "2026-12-24T20:14:12Z",
   "toolchains": {
     "buf": {
       "version": "buf-trunk-d5.20261224.1",
@@ -267,6 +267,24 @@
       "upstream": {
         "repo": "protocolbuffers/protobuf",
         "sha": "b79e03025205c47871f021088bc632c70af9512c"
+      }
+    },
+    "python": {
+      "version": "python-v3.15.3-d5.20261224.1",
+      "tag": "python-v3.15.3-d5.20261224.1-g3c3c05ec0",
+      "attestation_url": "https://toolchains.d5static.ca/python-v3.15.3-d5.20261224.1-g3c3c05ec0/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-python\u0026tag=python-v3.15.3-d5.20261224.1-g3c3c05ec0",
+      "artifacts": [
+        {
+          "name": "python-v3.15.3-d5.20261224.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "7adad3c6126fa9095ec36e92175fd5a10475b8642511dcee59ce6c339f1ad29f",
+          "url": "https://toolchains.d5static.ca/python-v3.15.3-d5.20261224.1-g3c3c05ec0/python-v3.15.3-d5.20261224.1.linux-amd64.tar.gz"
+        }
+      ],
+      "upstream": {
+        "repo": "python/cpython",
+        "sha": "3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3"
       }
     },
     "quickjs": {
