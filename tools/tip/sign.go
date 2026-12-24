@@ -145,11 +145,6 @@ func manifestRequest(o signOptions, files []string) (signManifestRequest, error)
 			return signManifestRequest{}, fmt.Errorf("two files are named %s", name)
 		}
 		seen[name] = true
-		if fi, err := os.Lstat(path); err != nil {
-			return signManifestRequest{}, err
-		} else if !fi.Mode().IsRegular() {
-			return signManifestRequest{}, fmt.Errorf("%s is not a regular file", path)
-		}
 		platform, err := platformOf(name, o.Platforms)
 		if err != nil {
 			return signManifestRequest{}, err
@@ -196,11 +191,23 @@ func platformOf(name string, platforms platformFlag) (string, error) {
 }
 
 func fileSHA256(path string) (string, error) {
-	f, err := os.Open(path)
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	f, err := root.Open(filepath.Base(path))
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return "", err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a regular file", path)
+	}
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
 		return "", err
