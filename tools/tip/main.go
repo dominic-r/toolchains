@@ -44,7 +44,7 @@ func usage() {
   tip go-build --goroot DIR --src DIR --goos OS --goarch ARCH [--ldflags FLAGS] [--cache-dir DIR] --out FILE PACKAGE
   tip go-make --bootstrap DIR --src DIR --version V [--goexperiment E] [--cl CL] [--rev SHA] [--cache-dir DIR] --goos OS --goarch ARCH --out DIR
   tip cargo-build --src DIR [--package PKG] --bins A,B --outs F1,F2 [--rust-root DIR] [--cache-dir DIR] [--release R] [--cl C] [--rev S]
-  tip native-build --kind llvm-tblgen|llvm|zig-host|zig|rust|git|pgbouncer|node|copybara|jdk --src DIR --out DIR [...]
+  tip native-build --kind llvm-tblgen|llvm|zig-host|zig|rust|git|pgbouncer|node|python|copybara|jdk --src DIR --out DIR [...]
   tip smoke ARCHIVE SPEC_FILE
   tip sign --tag TAG --out FILE --product P --commit SHA --run-id ID/ATTEMPT --token-file FILE [--server URL] [--platform GLOB=OS-ARCH]... FILE...
   tip stamp --target T --upstream U [--cl N] [--rev SHA] [--seq N] [--date YYYYMMDD]`)

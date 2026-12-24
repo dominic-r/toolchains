@@ -33,7 +33,7 @@ type nativeOpts struct {
 func runNativeBuild(args []string) int {
 	fs := flag.NewFlagSet("native-build", flag.ContinueOnError)
 	var o nativeOpts
-	fs.StringVar(&o.kind, "kind", "", "build recipe: llvm-tblgen, llvm, zig-host, zig, rust, git, pgbouncer, node, copybara, jdk")
+	fs.StringVar(&o.kind, "kind", "", "build recipe: llvm-tblgen, llvm, zig-host, zig, rust, git, pgbouncer, node, python, copybara, jdk")
 	fs.StringVar(&o.srcDir, "src", "", "primary upstream source directory")
 	fs.StringVar(&o.extraSrcDir, "extra-src", "", "optional secondary source directory (e.g. LLVM for Zig)")
 	fs.StringVar(&o.hostToolDir, "host-tool", "", "optional host tool directory")
@@ -117,6 +117,8 @@ func execNativeBuild(o nativeOpts) error {
 		return buildPgBouncer(o, workDir)
 	case "node":
 		return buildNode(o, workDir)
+	case "python":
+		return buildPython(o, workDir)
 	case "copybara":
 		return buildCopybara(o, workDir)
 	case "jdk":

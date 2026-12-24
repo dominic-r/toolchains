@@ -1,0 +1,47 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_python//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("//bazel:native.bzl", "native_toolchain_build")
+
+exports_files(["upstream.BUILD"])
+
+native_toolchain_build(
+    name = "python_build",
+    kind = "python",
+    mnemonic = "PythonBuild",
+    out_dir = "python",
+    root_file = "@upstream_python//:LICENSE",
+    srcs = "@upstream_python//:srcs",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+)
+
+pkg_files(
+    name = "tree",
+    srcs = [":python_build"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "python",
+    srcs = [":tree"],
+    check = {"glibc": "2.43"},
+    check_dirs = ["python/bin"],
+    manifest_prefix = "python",
+    package_dir = "",
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":linux_amd64",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"file": "bin/python"},
+        {"run": ["bin/python3", "--version"], "contains": "Python 3."},
+        {"run": ["bin/python3", "-c", "import json, ssl, zlib, hashlib; print('ok')"], "stdout": "ok"},
+    ],
+)

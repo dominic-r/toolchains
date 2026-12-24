@@ -81,6 +81,7 @@ use_repo(
     "upstream_pebble",
     "upstream_pgbouncer",
     "upstream_protoc",
+    "upstream_python",
     "upstream_quickjs",
     "upstream_restic",
     "upstream_rust",

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	_ "embed"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -175,6 +177,126 @@ func buildNode(o nativeOpts, workDir string) error {
 		return err
 	}
 	return replaceDir(stageDir, o.outDir)
+}
+
+func buildPython(o nativeOpts, workDir string) error {
+	env, _ := baseBuildEnv(workDir, o.nativeCache)
+	srcCopy := filepath.Join(workDir, "src")
+	stageDir := filepath.Join(workDir, "stage")
+	if err := copyDirTree(o.srcDir, srcCopy); err != nil {
+		return err
+	}
+	cfgArgs := []string{
+		"--prefix=" + stageDir,
+		"--disable-shared",
+		"--with-ensurepip=install",
+		"--disable-test-modules",
+	}
+	if err := runTool(srcCopy, env, "./configure", cfgArgs...); err != nil {
+		return err
+	}
+	jobs := strconv.Itoa(max(runtime.NumCPU(), 1))
+	if err := runTool(srcCopy, env, "make", "-j"+jobs); err != nil {
+		return err
+	}
+	if err := runTool(srcCopy, env, "make", "install"); err != nil {
+		return err
+	}
+	binDir := filepath.Join(stageDir, "bin")
+	pythonLink := filepath.Join(binDir, "python")
+	if _, err := os.Lstat(pythonLink); os.IsNotExist(err) {
+		if err := os.Symlink("python3", pythonLink); err != nil {
+			return err
+		}
+	}
+	if err := rewritePythonShebangs(binDir, stageDir); err != nil {
+		return err
+	}
+	if err := prunePythonStage(stageDir); err != nil {
+		return err
+	}
+	return replaceDir(stageDir, o.outDir)
+}
+
+func rewritePythonShebangs(binDir, stageDir string) error {
+	entries, err := os.ReadDir(binDir)
+	if err != nil {
+		return err
+	}
+	prefix := []byte("#!" + filepath.Join(stageDir, "bin", "python"))
+	for _, e := range entries {
+		if e.IsDir() || e.Type()&os.ModeSymlink != 0 {
+			continue
+		}
+		p := filepath.Join(binDir, e.Name())
+		f, err := os.Open(p)
+		if err != nil {
+			return err
+		}
+		head := make([]byte, len(prefix))
+		n, _ := f.Read(head)
+		_ = f.Close()
+		if n < len(prefix) || !bytes.Equal(head, prefix) {
+			continue
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		_, rest, hasNL := bytes.Cut(data, []byte("\n"))
+		updated := []byte("#!/usr/bin/env python3")
+		if hasNL {
+			updated = append(updated, '\n')
+			updated = append(updated, rest...)
+		}
+		info, err := e.Info()
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, updated, info.Mode().Perm()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func prunePythonStage(stageDir string) error {
+	pyDirs, err := filepath.Glob(filepath.Join(stageDir, "lib", "python*"))
+	if err != nil {
+		return err
+	}
+	for _, pyDir := range pyDirs {
+		for _, rel := range []string{
+			"test",
+			filepath.Join("idlelib", "idle_test"),
+			filepath.Join("tkinter", "test"),
+			filepath.Join("unittest", "test"),
+		} {
+			if err := os.RemoveAll(filepath.Join(pyDir, rel)); err != nil {
+				return err
+			}
+		}
+	}
+	var caches []string
+	err = filepath.WalkDir(stageDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == "__pycache__" {
+			caches = append(caches, p)
+			return filepath.SkipDir
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, p := range caches {
+		if err := os.RemoveAll(p); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func buildRust(o nativeOpts, workDir string) error {

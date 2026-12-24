@@ -69,6 +69,13 @@
     "sha": "b79e03025205c47871f021088bc632c70af9512c",
     "sha256": "0429f06c8aa71b9f0048551bc9dd1ff35f88845e2657a78a9bbdc618637f351e"
   },
+  "python": {
+    "repo": "python/cpython",
+    "tag": "v3.15.3",
+    "tag_pattern": "^v3\\.[0-9]+\\.[0-9]+$",
+    "sha": "3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3",
+    "sha256": "0b5aa12cf0166e778fb3968137d6232ab888371ba84384fa384e75aaa9d0c456"
+  },
   "quickjs": {
     "repo": "quickjs-ng/quickjs",
     "sha": "1be9d97be830a174ac53ff64fa3d819d264c62df",
