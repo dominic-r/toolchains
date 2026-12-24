@@ -1,6 +1,6 @@
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
 load("@upstream_node//:commit.bzl", "COMMIT")
-load("//bazel:archive.bzl", "tip_archive")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
 load("//bazel:native.bzl", "native_toolchain_build")
 
 exports_files(["upstream.BUILD"])
@@ -33,4 +33,15 @@ tip_archive(
     manifest_prefix = "node",
     package_dir = "",
     upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":linux_amd64",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"run": ["bin/node", "--version"], "contains": "v"},
+        {"run": ["bin/npm", "--version"], "contains": "."},
+        {"run": ["bin/npx", "--version"], "contains": "."},
+    ],
 )

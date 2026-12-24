@@ -2,7 +2,9 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -105,5 +107,95 @@ func TestPrunePythonStage(t *testing.T) {
 		if _, err := os.Stat(gone); !os.IsNotExist(err) {
 			t.Fatalf("expected %s to be pruned, stat err = %v", gone, err)
 		}
+	}
+}
+
+func TestRewriteNodeBinSymlinks(t *testing.T) {
+	stage := t.TempDir()
+	binDir := filepath.Join(stage, "bin")
+	npmCLI := filepath.Join(stage, "lib", "node_modules", "npm", "bin", "npm-cli.js")
+	npxCLI := filepath.Join(stage, "lib", "node_modules", "npm", "bin", "npx-cli.js")
+	corepackCLI := filepath.Join(stage, "lib", "node_modules", "corepack", "dist", "corepack.js")
+	for _, p := range []string{npmCLI, npxCLI, corepackCLI} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("console.log('ok');\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fakeNode := filepath.Join(binDir, "node")
+	if err := os.WriteFile(fakeNode, []byte("#!/bin/sh\nprintf '%s' \"$*\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../lib/node_modules/npm/bin/npm-cli.js", filepath.Join(binDir, "npm")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../lib/node_modules/npm/bin/npx-cli.js", filepath.Join(binDir, "npx")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../lib/node_modules/corepack/dist/corepack.js", filepath.Join(binDir, "corepack")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := rewriteNodeBinSymlinks(stage); err != nil {
+		t.Fatalf("rewriteNodeBinSymlinks: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		rel  string
+	}{
+		{"npm", "lib/node_modules/npm/bin/npm-cli.js"},
+		{"npx", "lib/node_modules/npm/bin/npx-cli.js"},
+		{"corepack", "lib/node_modules/corepack/dist/corepack.js"},
+	} {
+		p := filepath.Join(binDir, tc.name)
+		fi, err := os.Lstat(p)
+		if err != nil {
+			t.Fatalf("lstat %s: %v", tc.name, err)
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			t.Fatalf("%s must be a regular wrapper file, not a symlink", tc.name)
+		}
+		if fi.Mode().Perm()&0o111 == 0 {
+			t.Fatalf("%s wrapper mode %v is not executable", tc.name, fi.Mode().Perm())
+		}
+		out, err := exec.Command(p, "--version").CombinedOutput()
+		if err != nil {
+			t.Fatalf("direct exec %s: %v (%s)", tc.name, err, out)
+		}
+		if !strings.HasSuffix(string(out), "/../"+tc.rel+" --version") {
+			t.Fatalf("direct exec %s got %q, want suffix %q", tc.name, out, "/../"+tc.rel+" --version")
+		}
+	}
+
+	// Verify invoking through an external symlink resolves back to the real bin/ directory.
+	extDir := t.TempDir()
+	extLink := filepath.Join(extDir, "npm")
+	if err := os.Symlink(filepath.Join(binDir, "npm"), extLink); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(extLink, "pack", "--silent").CombinedOutput()
+	if err != nil {
+		t.Fatalf("symlink exec npm: %v (%s)", err, out)
+	}
+	if !strings.HasSuffix(string(out), "/../lib/node_modules/npm/bin/npm-cli.js pack --silent") {
+		t.Fatalf("symlink exec npm got %q", out)
+	}
+
+	// Verify escaping symlinks are rejected fail-closed.
+	badStage := t.TempDir()
+	badBin := filepath.Join(badStage, "bin")
+	if err := os.MkdirAll(badBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../outside.js", filepath.Join(badBin, "npm")); err != nil {
+		t.Fatal(err)
+	}
+	if err := rewriteNodeBinSymlinks(badStage); err == nil {
+		t.Fatal("rewriteNodeBinSymlinks accepted escaping symlink")
 	}
 }

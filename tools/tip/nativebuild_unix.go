@@ -176,7 +176,91 @@ func buildNode(o nativeOpts, workDir string) error {
 	if err := runTool(srcCopy, env, "make", "install"); err != nil {
 		return err
 	}
+	if err := rewriteNodeBinSymlinks(stageDir); err != nil {
+		return err
+	}
 	return replaceDir(stageDir, o.outDir)
+}
+
+// rewriteNodeBinSymlinks replaces JS CLI symlinks in bin/ (such as npm, npx, and
+// corepack pointing into ../lib/node_modules/...) with self-locating POSIX wrapper
+// scripts. Bazel rules_pkg pkg_tar dereferences symlinks inside TreeArtifacts,
+// which otherwise copies npm-cli.js directly into bin/npm and breaks its relative
+// require('../lib/cli.js') lookup.
+func rewriteNodeBinSymlinks(stageDir string) error {
+	stageAbs, err := filepath.Abs(stageDir)
+	if err != nil {
+		return err
+	}
+	binDir := filepath.Join(stageAbs, "bin")
+	entries, err := os.ReadDir(binDir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.Type()&os.ModeSymlink == 0 {
+			continue
+		}
+		p := filepath.Join(binDir, e.Name())
+		link, err := os.Readlink(p)
+		if err != nil {
+			return err
+		}
+		if filepath.IsAbs(link) {
+			return fmt.Errorf("refusing absolute node bin symlink %s -> %s", p, link)
+		}
+		resolved := filepath.Clean(filepath.Join(binDir, link))
+		relToStage, err := filepath.Rel(stageAbs, resolved)
+		if err != nil || relToStage == ".." || strings.HasPrefix(relToStage, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("refusing escaping node bin symlink %s -> %s", p, link)
+		}
+		fi, err := os.Stat(resolved)
+		if err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		ext := strings.ToLower(filepath.Ext(resolved))
+		if ext != ".js" && ext != ".mjs" && ext != ".cjs" {
+			continue
+		}
+		relSlash := filepath.ToSlash(relToStage)
+		if !isSafeWrapperRelPath(relSlash) {
+			return fmt.Errorf("refusing unsafe node wrapper target %q for %s", relSlash, p)
+		}
+		wrapper := "#!/bin/sh\n" +
+			"set -eu\n" +
+			"SCRIPT=\"$0\"\n" +
+			"while [ -L \"$SCRIPT\" ]; do\n" +
+			"  LINK=$(readlink \"$SCRIPT\")\n" +
+			"  case \"$LINK\" in\n" +
+			"    /*) SCRIPT=\"$LINK\" ;;\n" +
+			"    *) SCRIPT=\"$(dirname \"$SCRIPT\")/$LINK\" ;;\n" +
+			"  esac\n" +
+			"done\n" +
+			"BIN_DIR=$(CDPATH= cd -- \"$(dirname -- \"$SCRIPT\")\" && pwd)\n" +
+			"exec \"$BIN_DIR/node\" \"$BIN_DIR/../" + relSlash + "\" \"$@\"\n"
+		if err := os.Remove(p); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, []byte(wrapper), 0o755); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func isSafeWrapperRelPath(p string) bool {
+	if p == "" || strings.HasPrefix(p, "/") || strings.Contains(p, "..") {
+		return false
+	}
+	for i := 0; i < len(p); i++ {
+		c := p[i]
+		ok := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+			c == '/' || c == '.' || c == '_' || c == '-'
+		if !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func buildPython(o nativeOpts, workDir string) error {
