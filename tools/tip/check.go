@@ -116,15 +116,55 @@ func checkWithShipped(dir, shippedRoot string, r rules) ([]string, error) {
 	return c.problems, nil
 }
 
-// walk descends into symlinked directories staged by Bazel actions.
+const maxWalkDepth = 64
+
+// walk descends into symlinked directories staged by Bazel actions while
+// rejecting cycles, excessive depth, sensitive host paths, and escapes out of
+// any dereferenced directory root.
 func walk(dir string, fn func(path string, d fs.DirEntry)) error {
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return err
+	}
+	if isForbiddenSymlinkTarget(resolved) {
+		return fmt.Errorf("walk root %s targets forbidden host path %s", dir, resolved)
+	}
+	return walkBounded(dir, "", map[string]bool{resolved: true}, 0, fn)
+}
+
+func walkBounded(dir, confinedRoot string, visited map[string]bool, depth int, fn func(path string, d fs.DirEntry)) error {
+	if depth > maxWalkDepth {
+		return fmt.Errorf("walk exceeded maximum symlink depth at %s", dir)
+	}
 	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
 		if d.Type()&fs.ModeSymlink != 0 {
-			if fi, err := os.Stat(path); err == nil && fi.IsDir() {
-				return walk(path+string(filepath.Separator), fn)
+			realPath, rerr := filepath.EvalSymlinks(path)
+			if rerr != nil {
+				return nil
+			}
+			if isForbiddenSymlinkTarget(realPath) {
+				return fmt.Errorf("symlink %s targets forbidden host path %s", path, realPath)
+			}
+			if confinedRoot != "" {
+				rel, relErr := filepath.Rel(confinedRoot, realPath)
+				if relErr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+					return fmt.Errorf("symlink %s escapes root %s", path, confinedRoot)
+				}
+			}
+			if fi, serr := os.Stat(realPath); serr == nil && fi.IsDir() {
+				if visited[realPath] {
+					return fmt.Errorf("symlink cycle detected at %s", path)
+				}
+				visited[realPath] = true
+				defer delete(visited, realPath)
+				nextRoot := confinedRoot
+				if nextRoot == "" {
+					nextRoot = realPath
+				}
+				return walkBounded(path+string(filepath.Separator), nextRoot, visited, depth+1, fn)
 			}
 		}
 		fn(path, d)
@@ -133,7 +173,19 @@ func walk(dir string, fn func(path string, d fs.DirEntry)) error {
 }
 
 func (c *checker) checkFile(path, name string) (bool, error) {
-	f, err := os.Open(path)
+	realPath, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false, err
+	}
+	if isForbiddenSymlinkTarget(realPath) {
+		return false, fmt.Errorf("refusing to read forbidden host path %s", realPath)
+	}
+	root, err := os.OpenRoot(filepath.Dir(realPath))
+	if err != nil {
+		return false, err
+	}
+	defer root.Close()
+	f, err := root.Open(filepath.Base(realPath))
 	if err != nil {
 		return false, err
 	}
@@ -141,6 +193,9 @@ func (c *checker) checkFile(path, name string) (bool, error) {
 	fi, err := f.Stat()
 	if err != nil {
 		return false, err
+	}
+	if !fi.Mode().IsRegular() {
+		return false, nil
 	}
 
 	switch magic(f) {
