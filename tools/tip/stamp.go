@@ -12,9 +12,10 @@ import (
 )
 
 var (
-	stampDatePattern = regexp.MustCompile(`^[0-9]{8}$`)
-	stampCLPattern   = regexp.MustCompile(`^(?:cl/)?([1-9][0-9]*)$`)
-	stampHexPattern  = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
+	stampTargetPattern = regexp.MustCompile(`^[a-z][a-z0-9._-]{0,63}$`)
+	stampDatePattern   = regexp.MustCompile(`^[0-9]{8}$`)
+	stampCLPattern     = regexp.MustCompile(`^(?:cl/)?([1-9][0-9]*)$`)
+	stampHexPattern    = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
 )
 
 // BuildStamp holds Google-style CL and release metadata stamped into every d5toolchains archive.
@@ -29,7 +30,7 @@ type BuildStamp struct {
 }
 
 func runStamp(args []string) int {
-	fl := flag.NewFlagSet("stamp", flag.ExitOnError)
+	fl := flag.NewFlagSet("stamp", flag.ContinueOnError)
 	target := fl.String("target", "", "active target name (buf, go, lean, mpfr, protoc, quickjs, restic, tesseract)")
 	upstream := fl.String("upstream", "", "upstream version or release tag (e.g. v1.76.0, go1.28.99)")
 	upstreamSHA := fl.String("upstream-sha", "", "optional upstream commit SHA for -g<short> suffix")
@@ -38,7 +39,9 @@ func runStamp(args []string) int {
 	date := fl.String("date", time.Now().UTC().Format("20060102"), "UTC date YYYYMMDD")
 	seq := fl.Int("seq", 1, "daily release sequence number (>= 1)")
 	asJSON := fl.Bool("json", false, "emit JSON instead of key=value lines")
-	_ = fl.Parse(args)
+	if err := fl.Parse(args); err != nil {
+		return 2
+	}
 	st, err := buildStamp(*target, *upstream, *upstreamSHA, *cl, *rev, *date, *seq)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "tip stamp:", err)
@@ -58,6 +61,9 @@ func runStamp(args []string) int {
 func buildStamp(target, upstream, upstreamSHA, cl, rev, date string, seq int) (BuildStamp, error) {
 	if target == "" || upstream == "" {
 		return BuildStamp{}, errors.New("--target and --upstream are required")
+	}
+	if !stampTargetPattern.MatchString(target) {
+		return BuildStamp{}, fmt.Errorf("invalid --target %q: want lowercase identifier", target)
 	}
 	if !stampDatePattern.MatchString(date) {
 		return BuildStamp{}, fmt.Errorf("invalid --date %q: want YYYYMMDD", date)
