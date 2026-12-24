@@ -101,10 +101,15 @@ func fatArchives(r io.ReaderAt) (parts []*io.SectionReader, ok bool) {
 	return parts, true
 }
 
+const maxArMembers = 65536
+
 func arMembers(r io.ReaderAt, size int64) ([]*io.SectionReader, error) {
 	var members []*io.SectionReader
 	hdr := make([]byte, 60)
 	for off := int64(8); off < size; {
+		if len(members) >= maxArMembers {
+			return nil, fmt.Errorf("ar archive exceeds maximum %d members", maxArMembers)
+		}
 		if _, err := r.ReadAt(hdr, off); err != nil {
 			return nil, fmt.Errorf("ar member header at %d: %w", off, err)
 		}
@@ -112,13 +117,13 @@ func arMembers(r io.ReaderAt, size int64) ([]*io.SectionReader, error) {
 			return nil, fmt.Errorf("ar member header at %d: bad terminator", off)
 		}
 		n, err := strconv.ParseInt(strings.TrimSpace(string(hdr[48:58])), 10, 64)
-		if err != nil || n < 0 {
+		if err != nil || n < 0 || n > size-off-60 {
 			return nil, fmt.Errorf("ar member header at %d: bad size %q", off, hdr[48:58])
 		}
 		start, length := off+60, n
 		if name := strings.TrimSpace(string(hdr[:16])); strings.HasPrefix(name, "#1/") {
 			nl, err := strconv.ParseInt(name[3:], 10, 64)
-			if err != nil || nl > n {
+			if err != nil || nl < 0 || nl > n {
 				return nil, fmt.Errorf("ar member header at %d: bad BSD name %q", off, name)
 			}
 			start, length = start+nl, length-nl
