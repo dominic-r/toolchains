@@ -3,9 +3,9 @@
   "base_url": "https://toolchains.d5static.ca",
   "signing_service": "https://signing.d5apis.ca",
   "release": "r20261224.1",
-  "cl": "cl/173977",
-  "rev": "45152127f",
-  "built_at": "2026-12-24T18:17:04Z",
+  "cl": "cl/175219",
+  "rev": "603c41692",
+  "built_at": "2026-12-24T20:03:18Z",
   "toolchains": {
     "buf": {
       "version": "buf-trunk-d5.20261224.1",
