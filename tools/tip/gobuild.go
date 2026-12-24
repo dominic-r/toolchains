@@ -158,11 +158,22 @@ func copyTreeBounded(src, dst, confinedRoot string, visited map[string]bool, dep
 					return fmt.Errorf("symlink %s escapes source root %s", path, confinedRoot)
 				}
 			}
-			fi, err := os.Stat(realPath)
+			root, err := os.OpenRoot(filepath.Dir(realPath))
 			if err != nil {
 				return err
 			}
+			f, err := root.Open(filepath.Base(realPath))
+			_ = root.Close()
+			if err != nil {
+				return err
+			}
+			fi, err := f.Stat()
+			if err != nil {
+				_ = f.Close()
+				return err
+			}
 			if fi.IsDir() {
+				_ = f.Close()
 				if visited[realPath] {
 					return fmt.Errorf("symlink cycle detected at %s", path)
 				}
@@ -182,9 +193,12 @@ func copyTreeBounded(src, dst, confinedRoot string, visited map[string]bool, dep
 				return copyTreeBounded(realPath, target, nextRoot, visited, depth+1)
 			}
 			if !fi.Mode().IsRegular() {
+				_ = f.Close()
 				return fmt.Errorf("refusing to copy non-regular symlink target %s", path)
 			}
-			return copyFile(realPath, target, fi.Mode().Perm()|0o200)
+			err = copyFileFrom(f, target, fi.Mode().Perm()|0o200)
+			_ = f.Close()
+			return err
 		}
 		fi, err := os.Lstat(path)
 		if err != nil {
@@ -201,11 +215,27 @@ func copyTreeBounded(src, dst, confinedRoot string, visited map[string]bool, dep
 }
 
 func copyFile(src, dst string, perm fs.FileMode) error {
-	in, err := os.Open(src)
+	root, err := os.OpenRoot(filepath.Dir(src))
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	in, err := root.Open(filepath.Base(src))
 	if err != nil {
 		return err
 	}
 	defer in.Close()
+	fi, err := in.Stat()
+	if err != nil {
+		return err
+	}
+	if !fi.Mode().IsRegular() {
+		return fmt.Errorf("refusing to copy non-regular file %s", src)
+	}
+	return copyFileFrom(in, dst, perm)
+}
+
+func copyFileFrom(in io.Reader, dst string, perm fs.FileMode) error {
 	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
 	if err != nil {
 		return err
