@@ -3,6 +3,7 @@ package main
 import (
 	_ "embed"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -62,18 +63,68 @@ func buildGit(o nativeOpts, workDir string) error {
 }
 
 func bundleSharedLib(libDir, soname string) error {
+	if !filepath.IsLocal(soname) || filepath.Base(soname) != soname {
+		return fmt.Errorf("invalid shared library name %q", soname)
+	}
 	for _, dir := range []string{"/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu", "/lib64", "/usr/lib64"} {
 		cand := filepath.Join(dir, soname)
 		realPath, err := filepath.EvalSymlinks(cand)
 		if err != nil {
 			continue
 		}
-		if fi, err := os.Stat(realPath); err != nil || !fi.Mode().IsRegular() {
+		root, err := os.OpenRoot(filepath.Dir(realPath))
+		if err != nil {
 			continue
 		}
-		return copyExecFile(realPath, filepath.Join(libDir, soname), 0o755)
+		f, err := root.Open(filepath.Base(realPath))
+		_ = root.Close()
+		if err != nil {
+			continue
+		}
+		fi, err := f.Stat()
+		if err != nil || !fi.Mode().IsRegular() {
+			_ = f.Close()
+			continue
+		}
+		err = writeExecReader(f, filepath.Join(libDir, soname), 0o755)
+		_ = f.Close()
+		return err
 	}
 	return fmt.Errorf("shared library %s not found on host", soname)
+}
+
+func writeExecReader(r io.Reader, dst string, mode os.FileMode) error {
+	dir := filepath.Dir(dst)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".tip-lib-*")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if _, err := io.Copy(tmp, r); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(mode); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, dst); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
 }
 
 func buildPgBouncer(o nativeOpts, workDir string) error {
