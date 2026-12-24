@@ -243,11 +243,15 @@ func replaceDir(src, dst string) error {
 }
 
 func copyDirTree(src, dst string) error {
-	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+	srcAbs, err := filepath.Abs(src)
+	if err != nil {
+		return err
+	}
+	return filepath.WalkDir(srcAbs, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel, err := filepath.Rel(src, p)
+		rel, err := filepath.Rel(srcAbs, p)
 		if err != nil {
 			return err
 		}
@@ -264,7 +268,17 @@ func copyDirTree(src, dst string) error {
 			if err != nil {
 				return err
 			}
-			_ = os.MkdirAll(filepath.Dir(target), 0o755)
+			if filepath.IsAbs(link) {
+				return fmt.Errorf("refusing absolute symlink %s -> %s", p, link)
+			}
+			resolved := filepath.Clean(filepath.Join(filepath.Dir(p), link))
+			relTarget, err := filepath.Rel(srcAbs, resolved)
+			if err != nil || relTarget == ".." || strings.HasPrefix(relTarget, ".."+string(filepath.Separator)) {
+				return fmt.Errorf("refusing escaping symlink %s -> %s", p, link)
+			}
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return err
+			}
 			return os.Symlink(link, target)
 		}
 		return copyExecFile(p, target, info.Mode().Perm())
