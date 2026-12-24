@@ -128,12 +128,29 @@ func (c smokeCheck) run(tree string) error {
 	if c.Wasm != "" {
 		return c.checkWasm(tree)
 	}
-	cmd := exec.Command(filepath.Join(tree, c.Run[0]), c.Run[1:]...)
+	if !filepath.IsLocal(c.Run[0]) {
+		return fmt.Errorf("run binary %q must stay inside archive root", c.Run[0])
+	}
+	root, err := os.OpenRoot(tree)
+	if err != nil {
+		return err
+	}
+	_, lerr := root.Lstat(c.Run[0])
+	_ = root.Close()
+	if lerr != nil {
+		return fmt.Errorf("run binary %q: %w", c.Run[0], lerr)
+	}
+	binPath := filepath.Join(tree, c.Run[0])
+	relBin, err := filepath.Rel(tree, binPath)
+	if err != nil || !filepath.IsLocal(relBin) {
+		return fmt.Errorf("run binary %q escapes archive root", c.Run[0])
+	}
+	cmd := exec.Command(binPath, c.Run[1:]...)
 	cmd.Dir = tree
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	err := cmd.Run()
+	err = cmd.Run()
 	both := stdout.String() + stderr.String()
 	if err != nil {
 		return fmt.Errorf("%v; output:\n%s", err, both)
