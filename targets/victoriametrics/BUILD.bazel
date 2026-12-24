@@ -1,0 +1,57 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@tip_env//:env.bzl", "TIP_VERSION")
+load("@upstream_victoriametrics//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("//bazel:go.bzl", "tip_go_binary")
+
+tip_go_binary(
+    name = "victoriametrics_bin",
+    srcs = "@upstream_victoriametrics//:srcs",
+    out = "victoria-metrics",
+    go_mod = "@upstream_victoriametrics//:go.mod",
+    package = "./app/victoria-metrics",
+    x_defs = {
+        "github.com/VictoriaMetrics/VictoriaMetrics/lib/buildinfo.Version": "victoria-metrics-" + TIP_VERSION,
+    },
+)
+
+tip_go_binary(
+    name = "vmalert_bin",
+    srcs = "@upstream_victoriametrics//:srcs",
+    out = "vmalert",
+    go_mod = "@upstream_victoriametrics//:go.mod",
+    package = "./app/vmalert",
+    x_defs = {
+        "github.com/VictoriaMetrics/VictoriaMetrics/lib/buildinfo.Version": "vmalert-" + TIP_VERSION,
+    },
+)
+
+pkg_files(
+    name = "bin",
+    srcs = [":victoriametrics_bin", ":vmalert_bin"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "root",
+    srcs = ["@upstream_victoriametrics//:licenses"],
+    attributes = pkg_attributes(mode = "0644"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "victoriametrics",
+    srcs = [":bin", ":root"],
+    check = {"glibc": "2.41"},
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"run": ["victoria-metrics", "--version"], "contains": "victoria-metrics"},
+        {"run": ["vmalert", "--version"], "contains": "vmalert"},
+    ],
+)

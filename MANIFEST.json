@@ -1,0 +1,180 @@
+{
+  "base_url": "https://toolchains.d5static.ca",
+  "built_at": "2026-12-23T19:48:28Z",
+  "cl": "cl/172445",
+  "release": "r20261223.1",
+  "rev": "2c8847c04",
+  "schema_version": 1,
+  "signing_service": "https://signing.d5apis.ca",
+  "toolchains": {
+    "buf": {
+      "artifacts": [
+        {
+          "name": "buf-v1.76.0-d5.20261215.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "d0890a6023041de1b112d44e188740ed2b740aa6434bb9fe8aa9d5338be7d3b9",
+          "url": "https://toolchains.d5static.ca/buf-v1.76.0-d5.20261215.1-g494aebd61/buf-v1.76.0-d5.20261215.1.linux-amd64.tar.gz"
+        }
+      ],
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-buf&tag=buf-v1.76.0-d5.20261215.1-g494aebd61",
+      "tag": "buf-v1.76.0-d5.20261215.1-g494aebd61",
+      "upstream": {
+        "repo": "bufbuild/buf",
+        "sha": "494aebd61a97f37ecc89458445b1a659d9d23633"
+      },
+      "version": "buf-v1.76.0-d5.20261215.1"
+    },
+    "copybara": {
+      "artifacts": [
+        {
+          "name": "copybara-trunk-d5.20261223.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "c9757a44e4a6722b1fa8d2c0648e2d523844647c5f7f3975e0d0958e74dd5e1e",
+          "url": "https://toolchains.d5static.ca/copybara-trunk-d5.20261223.1-g1915ee679/copybara-trunk-d5.20261223.1.linux-amd64.tar.gz"
+        }
+      ],
+      "attestation_url": "https://toolchains.d5static.ca/copybara-trunk-d5.20261223.1-g1915ee679/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-copybara&tag=copybara-trunk-d5.20261223.1-g1915ee679",
+      "tag": "copybara-trunk-d5.20261223.1-g1915ee679",
+      "upstream": {
+        "repo": "google/copybara",
+        "sha": "1915ee679fd7eb7de72c2c6d346d63f68a963b1e"
+      },
+      "version": "copybara-trunk-d5.20261223.1"
+    },
+    "go": {
+      "artifacts": [
+        {
+          "name": "go1.28.99-d5.20261220.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "73c12a015a81ad8348d8c72075909efe46315df3534a0719b12518fac84c65be",
+          "url": "https://toolchains.d5static.ca/go1.28.99-d5.20261220.1-g203c30e5a/go1.28.99-d5.20261220.1.linux-amd64.tar.gz"
+        }
+      ],
+      "attestation_url": "https://toolchains.d5static.ca/go1.28.99-d5.20261220.1-g203c30e5a/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-go&tag=go1.28.99-d5.20261220.1-g203c30e5a",
+      "tag": "go1.28.99-d5.20261220.1-g203c30e5a",
+      "upstream": {
+        "repo": "golang/go",
+        "sha": "203c30e5a71d9c7be4c271af79364a1120c6c541"
+      },
+      "version": "go1.28.99-d5.20261220.1"
+    },
+    "jdk": {
+      "artifacts": [
+        {
+          "name": "jdk-trunk-d5.20261223.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "5b0b1772a8acaea57a13c7b6135c45edb7fd63c3bf8ba3e6262871f6e3d94fe0",
+          "url": "https://toolchains.d5static.ca/jdk-trunk-d5.20261223.1-gd17dc611d/jdk-trunk-d5.20261223.1.linux-amd64.tar.gz"
+        }
+      ],
+      "attestation_url": "https://toolchains.d5static.ca/jdk-trunk-d5.20261223.1-gd17dc611d/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-jdk&tag=jdk-trunk-d5.20261223.1-gd17dc611d",
+      "tag": "jdk-trunk-d5.20261223.1-gd17dc611d",
+      "upstream": {
+        "repo": "openjdk/jdk25u",
+        "sha": "d17dc611d056e915062e13404c1f6c7a15dfe6e7"
+      },
+      "version": "jdk-trunk-d5.20261223.1"
+    },
+    "lean": {
+      "artifacts": [
+        {
+          "name": "lean-v4.36.0-d5.20261212.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "7d437775525a4c0052b25c6f3de9e500a6b3eab044d39950ead1b25dbfd86c25",
+          "url": "https://toolchains.d5static.ca/lean-v4.36.0-d5.20261212.1-g611c117bf/lean-v4.36.0-d5.20261212.1.linux-amd64.tar.gz"
+        }
+      ],
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-lean&tag=lean-v4.36.0-d5.20261212.1-g611c117bf",
+      "tag": "lean-v4.36.0-d5.20261212.1-g611c117bf",
+      "upstream": {
+        "repo": "leanprover/lean4",
+        "sha": "611c117bf"
+      },
+      "version": "lean-v4.36.0-d5.20261212.1"
+    },
+    "mpfr": {
+      "artifacts": [
+        {
+          "name": "mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261212.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "d72367bf24a6f5df14c3ae97aaa9941f161740e76c2ab904fe2e960067f4d03f",
+          "url": "https://toolchains.d5static.ca/mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261212.1/mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261212.1.linux-amd64.tar.gz"
+        }
+      ],
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-mpfr&tag=mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261212.1",
+      "tag": "mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261212.1",
+      "version": "mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261212.1"
+    },
+    "protoc": {
+      "artifacts": [
+        {
+          "name": "protoc-v37.0-d5.20261215.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "76c5a82204e3afb8067e00612e27fa810703ac25bac762531968023c27df5e0c",
+          "url": "https://toolchains.d5static.ca/protoc-v37.0-d5.20261215.1-g0ff1aa5ea/protoc-v37.0-d5.20261215.1.linux-amd64.tar.gz"
+        }
+      ],
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-protoc&tag=protoc-v37.0-d5.20261215.1-g0ff1aa5ea",
+      "tag": "protoc-v37.0-d5.20261215.1-g0ff1aa5ea",
+      "upstream": {
+        "repo": "protocolbuffers/protobuf",
+        "sha": "2c74169b34066ceb8ddb6b882fcb3fb32d737a55"
+      },
+      "version": "protoc-v37.0-d5.20261215.1"
+    },
+    "quickjs": {
+      "artifacts": [
+        {
+          "name": "quickjs-v0.18.0-d5.20261215.1.wasi-wasm32.tar.gz",
+          "platform": "wasi_wasm32",
+          "sha256": "8559245ae444045f3f38af80985f871e9008c0e57126cb2f9ada8d36d9c2e6d0",
+          "url": "https://toolchains.d5static.ca/quickjs-v0.18.0-d5.20261215.1-gd7215b0ad/quickjs-v0.18.0-d5.20261215.1.wasi-wasm32.tar.gz"
+        }
+      ],
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-quickjs&tag=quickjs-v0.18.0-d5.20261215.1-gd7215b0ad",
+      "tag": "quickjs-v0.18.0-d5.20261215.1-gd7215b0ad",
+      "upstream": {
+        "repo": "quickjs-ng/quickjs",
+        "sha": "d7215b0ad3fc2c562e8317fd9bca058fd4863804"
+      },
+      "version": "quickjs-v0.18.0-d5.20261215.1"
+    },
+    "restic": {
+      "artifacts": [
+        {
+          "name": "restic-v0.20.0-d5.20261215.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "abba549bd2d43b8c68b62832dd34d64e07a69df0a370ef79084f6fd1020646c9",
+          "url": "https://toolchains.d5static.ca/restic-v0.20.0-d5.20261215.1-g9c88ff768/restic-v0.20.0-d5.20261215.1.linux-amd64.tar.gz"
+        }
+      ],
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-restic&tag=restic-v0.20.0-d5.20261215.1-g9c88ff768",
+      "tag": "restic-v0.20.0-d5.20261215.1-g9c88ff768",
+      "upstream": {
+        "repo": "restic/restic",
+        "sha": "9c88ff768f10c192dc6a87619a65a16374080e33"
+      },
+      "version": "restic-v0.20.0-d5.20261215.1"
+    },
+    "tesseract": {
+      "artifacts": [
+        {
+          "name": "tesseract-5.5.5-d5.20261215.1.wasi-wasm32.tar.gz",
+          "platform": "wasi_wasm32",
+          "sha256": "7729dabbf84c81b32e10f63afe53402d955f06354101e811718542fb16d58753",
+          "url": "https://toolchains.d5static.ca/tesseract-5.5.5-d5.20261215.1-g4292f6890/tesseract-5.5.5-d5.20261215.1.wasi-wasm32.tar.gz"
+        }
+      ],
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-tesseract&tag=tesseract-5.5.5-d5.20261215.1-g4292f6890",
+      "tag": "tesseract-5.5.5-d5.20261215.1-g4292f6890",
+      "upstream": {
+        "repo": "tesseract-ocr/tesseract",
+        "sha": "4292f6890aa86ef64eba32090358f40f69dd6d28"
+      },
+      "version": "tesseract-5.5.5-d5.20261215.1"
+    }
+  }
+}

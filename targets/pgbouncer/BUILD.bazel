@@ -1,0 +1,36 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_pgbouncer//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive")
+load("//bazel:native.bzl", "native_toolchain_build")
+
+exports_files(["upstream.BUILD"])
+
+native_toolchain_build(
+    name = "pgbouncer_build",
+    kind = "pgbouncer",
+    mnemonic = "PgBouncerBuild",
+    out_dir = "pgbouncer",
+    root_file = "@upstream_pgbouncer//:COPYRIGHT",
+    srcs = "@upstream_pgbouncer//:srcs",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+)
+
+pkg_files(
+    name = "tree",
+    srcs = [":pgbouncer_build"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "pgbouncer",
+    srcs = [":tree"],
+    check = {"glibc": "2.41"},
+    check_dirs = ["pgbouncer/bin"],
+    manifest_prefix = "pgbouncer",
+    package_dir = "",
+    upstream_ref = COMMIT,
+)

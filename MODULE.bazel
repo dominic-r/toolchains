@@ -1,0 +1,99 @@
+"""d5toolchains: hermetic linux/amd64 + wasi_wasm32 weekly-trunk builds for all d5 toolchains."""
+
+module(
+    name = "d5toolchains",
+    version = "0.0.0",
+)
+
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "gmp", version = "6.3.0.bcr.5")
+bazel_dep(name = "hermetic_cc_toolchain", version = "4.3.0")
+bazel_dep(name = "mpfr", version = "4.2.2.bcr.5")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_cc", version = "0.2.30")
+bazel_dep(name = "rules_foreign_cc", version = "0.17.0")
+bazel_dep(name = "rules_go", version = "0.66.0")
+bazel_dep(name = "rules_pkg", version = "1.3.0")
+bazel_dep(name = "rules_python", version = "1.9.0")
+
+# rules_foreign_cc cmake() needs WASI in CMAKE_SYSTEM_NAME for quickjs and tesseract.
+single_version_override(
+    module_name = "rules_foreign_cc",
+    patch_strip = 1,
+    patches = ["//bazel:rules_foreign_cc-wasi.patch"],
+)
+
+# Hermetic linux/amd64 glibc 2.41 bootstrap C/C++ toolchain for Tier 0 builds.
+zig = use_extension("@hermetic_cc_toolchain//toolchain:ext.bzl", "toolchains")
+zig.extra_target_compatible_with(constraints = ["//platforms:zig"])
+use_repo(zig, "zig_sdk")
+
+register_toolchains(
+    "@zig_sdk//libc_aware/toolchain:linux_amd64_gnu.2.41",
+)
+
+# Pinned cmake and ninja binaries for protoc, quickjs, and tesseract; noop make/m4/pkgconfig.
+tools = use_extension("@rules_foreign_cc//foreign_cc:extensions.bzl", "tools")
+tools.cmake(
+    mode = "binary",
+    version = "3.31.12",
+)
+tools.ninja(
+    mode = "binary",
+    version = "1.12.1",
+)
+tools.make(mode = "noop")
+tools.m4(mode = "noop")
+tools.pkgconfig(mode = "noop")
+
+# Hash-pinned build toolchains and static build dependencies (zero unpinned latest fetches).
+toolchains = use_extension("//bazel:toolchains.bzl", "toolchains")
+use_repo(
+    toolchains,
+    "leptonica_src",
+    "tip_deps",
+    "tip_go",
+    "tip_jdk",
+    "tip_rust",
+    "wasi_sdk",
+    "zig_llvm_src",
+)
+
+# WASI preview 1 C/C++ toolchain for quickjs and tesseract.
+register_toolchains("@wasi_sdk//:cc_toolchain")
+
+# Active 8 upstream sources and CL/release stamp metadata (targets/sources.json + targets/lean/).
+upstream = use_extension("//bazel:upstream.bzl", "upstream")
+use_repo(
+    upstream,
+    "tip_env",
+    "upstream_buf",
+    "upstream_caddy",
+    "upstream_copybara",
+    "upstream_esbuild",
+    "upstream_git",
+    "upstream_go",
+    "upstream_jdk",
+    "upstream_lean_linux_amd64",
+    "upstream_llvm",
+    "upstream_node",
+    "upstream_oxlint",
+    "upstream_pebble",
+    "upstream_pgbouncer",
+    "upstream_protoc",
+    "upstream_quickjs",
+    "upstream_restic",
+    "upstream_rust",
+    "upstream_swc",
+    "upstream_tailscale",
+    "upstream_tesseract",
+    "upstream_typst",
+    "upstream_victorialogs",
+    "upstream_victoriametrics",
+    "upstream_zig",
+    "upstream_zoekt",
+)
+
+# Build //tools/tip and Go toolchain targets with d5's pinned bootstrap Go (@tip_go).
+go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
+go_sdk.wrap(root_file = "@tip_go//:VERSION")

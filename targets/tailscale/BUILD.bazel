@@ -1,0 +1,50 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_tailscale//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("//bazel:go.bzl", "tip_go_binary")
+
+tip_go_binary(
+    name = "tailscale_bin",
+    srcs = "@upstream_tailscale//:srcs",
+    out = "tailscale",
+    go_mod = "@upstream_tailscale//:go.mod",
+    package = "./cmd/tailscale",
+)
+
+tip_go_binary(
+    name = "tailscaled_bin",
+    srcs = "@upstream_tailscale//:srcs",
+    out = "tailscaled",
+    go_mod = "@upstream_tailscale//:go.mod",
+    package = "./cmd/tailscaled",
+)
+
+pkg_files(
+    name = "bin",
+    srcs = [":tailscale_bin", ":tailscaled_bin"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "root",
+    srcs = ["@upstream_tailscale//:licenses"],
+    attributes = pkg_attributes(mode = "0644"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "tailscale",
+    srcs = [":bin", ":root"],
+    check = {"glibc": "2.41"},
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"run": ["tailscale", "--version"], "contains": "."},
+        {"run": ["tailscaled", "--version"], "contains": "."},
+    ],
+)

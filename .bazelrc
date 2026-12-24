@@ -1,0 +1,48 @@
+# d5toolchains Bazel configuration (standalone Bazel 9 module).
+#
+# Prefer IPv4 in Bazel's JVM downloader (Java HttpURLConnection does not implement Happy Eyeballs).
+startup --host_jvm_args=-Djava.net.preferIPv4Stack=true
+
+# Prefer Bazel's GCS mirror for ziglang.org release archives (with upstream fallback).
+common --downloader_config=bazel/downloader.cfg
+
+# Strict action environment keeps compiler/cache keys identical across Linux Spot VMs and macOS hosts.
+build --incompatible_strict_action_env
+build --sandbox_default_allow_network=false
+build --action_env=PATH=/bin:/usr/bin:/usr/local/bin:/run/current-system/sw/bin
+build --host_action_env=PATH=/bin:/usr/bin:/usr/local/bin:/run/current-system/sw/bin
+build --reuse_sandbox_directories
+
+# py_binary tools (such as rules_pkg build_tar) launch via rules_python's pinned interpreter.
+common --@rules_python//python/config_settings:bootstrap_impl=script
+
+# C/C++ comes only from the linux/amd64 zig and wasi toolchains in MODULE.bazel; never auto-detect host compilers.
+common --enable_platform_specific_config
+common:linux --extra_execution_platforms=//platforms:linux_exec
+common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+
+build --verbose_failures
+test --test_output=errors
+
+# Optional remote cache tuning (pass --remote_cache=<url> or use a local .bazelrc.local).
+# Large release archive tarballs are tagged `no-remote-cache` in bazel/archive.bzl so build caches stay lean.
+build:remote-cache --remote_cache_compression
+build:remote-cache --remote_download_toplevel
+build:remote-cache --remote_max_connections=16
+build:remote-cache --remote_retries=5
+build:remote-cache --remote_timeout=120s
+build:remote-cache --experimental_remote_cache_eviction_retries=5
+
+# CI builder config: verified SHA-256 repository downloads, async remote cache uploads, and Local SSD native caches.
+common:spot --config=remote-cache
+common:spot --repo_contents_cache=
+common:spot --show_timestamps
+build:spot --jobs=32
+build:spot --experimental_remote_cache_async
+
+# Clean release verification mode: compile from scratch with no remote cache reads or writes.
+build:clean --noremote_accept_cached
+build:clean --noremote_upload_local_results
+build:clean --disk_cache=
+
+try-import %workspace%/.bazelrc.local

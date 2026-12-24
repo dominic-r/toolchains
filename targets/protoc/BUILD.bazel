@@ -1,0 +1,94 @@
+load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
+load("@upstream_protoc//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+
+# protoc alone, linking protobuf and abseil statically into the stripped binary.
+cmake(
+    name = "protoc_build",
+    cache_entries = {
+        "CMAKE_CXX_STANDARD": "17",
+        "BUILD_SHARED_LIBS": "OFF",
+        "protobuf_ABSL_PROVIDER": "module",
+        "protobuf_BUILD_CONFORMANCE": "OFF",
+        "protobuf_BUILD_EXAMPLES": "OFF",
+        "protobuf_BUILD_LIBUPB": "OFF",
+        "protobuf_BUILD_PROTOC_BINARIES": "ON",
+        "protobuf_BUILD_TESTS": "OFF",
+        "protobuf_FORCE_FETCH_DEPENDENCIES": "ON",
+        "protobuf_WITH_ZLIB": "OFF",
+        "CMAKE_EXE_LINKER_FLAGS": "-s",
+    },
+    generate_args = ["-GNinja"],
+    install = False,
+    lib_source = "@upstream_protoc//:srcs",
+    out_binaries = ["protoc"],
+    out_include_dir = "",
+    postfix_script = "mkdir -p $$INSTALLDIR/bin && cp protoc $$INSTALLDIR/bin/protoc",
+    tags = [
+        "manual",
+        "requires-network",
+    ],
+    target_compatible_with = ["//platforms:zig"],
+    targets = ["protoc"],
+)
+
+filegroup(
+    name = "protoc_bin",
+    srcs = [":protoc_build"],
+    output_group = "protoc",
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "bin",
+    srcs = [":protoc_bin"],
+    attributes = pkg_attributes(mode = "0755"),
+    prefix = "bin",
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "include",
+    srcs = ["@upstream_protoc//:protos"],
+    attributes = pkg_attributes(mode = "0644"),
+    prefix = "include",
+    strip_prefix = strip_prefix.from_root("src"),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "root",
+    srcs = ["@upstream_protoc//:LICENSE"],
+    attributes = pkg_attributes(mode = "0644"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "protoc",
+    srcs = [
+        ":bin",
+        ":include",
+        ":root",
+    ],
+    check = {
+        "comment": "clang version 20.1.2 (https://github.com/ziglang/zig-bootstrap 7ef74e656cf8ddbd6bf891a8475892aa1afa6891)",
+        "glibc": "2.41",
+    },
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {
+            "run": [
+                "bin/protoc",
+                "--version",
+            ],
+            "contains": "libprotoc",
+        },
+        {"file": "include/google/protobuf/timestamp.proto"},
+    ],
+)

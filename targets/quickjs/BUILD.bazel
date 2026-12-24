@@ -1,0 +1,113 @@
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@tip_env//:env.bzl", "TIP_VERSION")
+load("@upstream_quickjs//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("@tip_deps//:deps.bzl", "WASI_SDK_TAG")
+
+cmake(
+    name = "quickjs_build",
+    cache_entries = {
+        "QJS_BUILD_EXAMPLES": "OFF",
+        "QJS_WASI_REACTOR": "ON",
+    },
+    generate_args = ["-GNinja"],
+    install = False,
+    lib_source = "@upstream_quickjs//:srcs",
+    out_binaries = ["qjs.wasm"],
+    out_include_dir = "",
+    out_static_libs = ["libqjs.a"],
+    postfix_script = "mkdir -p $$INSTALLDIR/bin $$INSTALLDIR/lib && cp qjs.wasm $$INSTALLDIR/bin/ && cp libqjs.a $$INSTALLDIR/lib/",
+    tags = ["manual"],
+    target_compatible_with = ["//platforms:wasi_sdk"],
+    targets = [
+        "qjs",
+        "qjs_wasi",
+    ],
+)
+
+filegroup(
+    name = "qjs_wasm",
+    srcs = [":quickjs_build"],
+    output_group = "qjs.wasm",
+    tags = ["manual"],
+)
+
+filegroup(
+    name = "libqjs",
+    srcs = [":quickjs_build"],
+    output_group = "libqjs.a",
+    tags = ["manual"],
+)
+
+write_file(
+    name = "versions",
+    out = "VERSIONS",
+    content = [
+        "quickjs-ng " + (TIP_VERSION if TIP_VERSION != "dev" else "quickjs-dev").removeprefix("quickjs-"),
+        "wasi-sdk " + WASI_SDK_TAG,
+        "",
+    ],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "root",
+    srcs = [
+        ":qjs_wasm",
+        ":versions",
+    ],
+    attributes = pkg_attributes(mode = "0644"),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "lib",
+    srcs = [":libqjs"],
+    attributes = pkg_attributes(mode = "0644"),
+    prefix = "lib",
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "include",
+    srcs = [
+        "@upstream_quickjs//:LICENSE",
+        "@upstream_quickjs//:quickjs.h",
+        "@upstream_quickjs//:quickjs-libc.h",
+    ],
+    attributes = pkg_attributes(mode = "0644"),
+    prefix = "include",
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "quickjs",
+    srcs = [
+        ":include",
+        ":lib",
+        ":root",
+    ],
+    check = {},
+    upstream_ref = COMMIT,
+    wasm = True,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":wasi_wasm32",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {
+            "exports": [
+                "JS_NewRuntime",
+                "JS_NewContext",
+                "JS_Eval",
+                "malloc",
+                "free",
+            ],
+            "wasm": "qjs.wasm",
+        },
+    ],
+)

@@ -1,0 +1,41 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_swc//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("//bazel:rust.bzl", "tip_cargo_binary")
+
+tip_cargo_binary(
+    name = "swc_bin",
+    bins = ["swc"],
+    cargo_toml = "@upstream_swc//:Cargo.toml",
+    package = "swc_cli",
+    srcs = "@upstream_swc//:srcs",
+)
+
+pkg_files(
+    name = "bin",
+    srcs = [":swc_bin"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "root",
+    srcs = ["@upstream_swc//:licenses"],
+    attributes = pkg_attributes(mode = "0644"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "swc",
+    srcs = [":bin", ":root"],
+    check = {"glibc": "2.43"},
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"run": ["swc", "--version"], "contains": "."},
+    ],
+)

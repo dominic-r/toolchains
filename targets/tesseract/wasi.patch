@@ -1,0 +1,112 @@
+diff --git a/src/ccstruct/matrix.h b/src/ccstruct/matrix.h
+--- a/src/ccstruct/matrix.h
++++ b/src/ccstruct/matrix.h
+@@ -35,6 +35,7 @@
+ #include <cmath>     // for sqrt, fabs, isfinite
+ #include <cstdint>   // for int32_t
+ #include <cstdio>    // for FILE
++#include <cstdlib>   // for std::abort
+ #include <cstring>   // for memcpy
+ #include <stdexcept> // for std::length_error
+ 
+@@ -144,7 +145,8 @@
+     // below.
+     const int64_t total = static_cast<int64_t>(size1) * size2 + pad;
+     if (size1 < 0 || size2 < 0 || pad < 0 || total > INT32_MAX) {
+-      throw std::length_error("GENERIC_2D_ARRAY: invalid or too large size");
++      // d5toolchains: built with -fno-exceptions so hosts need no Wasm exception handling.
++      std::abort();
+     }
+     const int new_size = static_cast<int>(total);
+     if (new_size > size_allocated_) {
+diff --git a/src/lstm/dropout.cpp b/src/lstm/dropout.cpp
+index abe79cd..25de835 100644
+--- a/src/lstm/dropout.cpp
++++ b/src/lstm/dropout.cpp
+@@ -24,6 +24,7 @@
+ #include "tprintf.h"
+ 
+ #include <cstdint>   // for uint32_t
++#include <cstdlib>   // for std::abort
+ #include <stdexcept> // for std::invalid_argument
+ 
+ namespace tesseract {
+@@ -31,8 +32,8 @@ namespace tesseract {
+ Dropout::Dropout(const std::string &name, int ni, float dropout_rate, unsigned dropout_dim)
+     : Network(NT_DROPOUT, name, ni, ni), dropout_rate_(dropout_rate), dropout_dim_(dropout_dim) {
+   if (!IsValid(dropout_rate, dropout_dim)) {
+-    throw std::invalid_argument(
+-        "Invalid dropout layer. The rate must be in [0, 1), the dimension 0, 1 or 2.");
++    // d5toolchains: built with -fno-exceptions so hosts need no Wasm exception handling.
++    std::abort();
+   }
+ }
+ 
+diff --git a/src/viewer/svutil.cpp b/src/viewer/svutil.cpp
+index 58fc9bc..1c7ff95 100644
+--- a/src/viewer/svutil.cpp
++++ b/src/viewer/svutil.cpp
+@@ -36,6 +36,8 @@
+ #include <thread> // for std::this_thread
+ #include <vector>
+ 
++// d5toolchains: only code left out by GRAPHICS_DISABLED uses these headers, absent in WASI.
++#ifndef GRAPHICS_DISABLED
+ #ifdef _WIN32
+ #  pragma comment(lib, "Ws2_32.lib")
+ #  include <winsock2.h> // for fd_set, send, ..
+@@ -53,6 +55,7 @@
+ #  endif
+ #  include <unistd.h>
+ #endif
++#endif
+ 
+ #if defined(_WIN32) && !defined(__GNUC__)
+ #  define strtok_r(str, delim, saveptr) strtok_s(str, delim, saveptr)
+diff --git a/src/lstm/input.cpp b/src/lstm/input.cpp
+--- a/src/lstm/input.cpp
++++ b/src/lstm/input.cpp
+@@ -160,13 +160,17 @@
+     normed_pix.destroy();
+     normed_pix = scaled_pix;
+   }
++#ifdef __cpp_exceptions
+   try {
++#endif
+     input->FromPix(shape, normed_pix, randomizer);
++#ifdef __cpp_exceptions
+   } catch (...) {
+     // The input array would be too large. Don't leak the pix.
+     normed_pix.destroy();
+     throw;
+   }
++#endif
+   normed_pix.destroy();
+ }
+ 
+diff --git a/src/lstm/lstmrecognizer.cpp b/src/lstm/lstmrecognizer.cpp
+--- a/src/lstm/lstmrecognizer.cpp
++++ b/src/lstm/lstmrecognizer.cpp
+@@ -431,18 +431,22 @@
+   *scale_factor = min_width / *scale_factor;
+   inputs->set_int_mode(IntInput());
+   SetRandomSeed();
++#ifdef __cpp_exceptions
+   try {
++#endif
+     Input::PreparePixInput(network_->InputShape(), pix, &randomizer_, inputs);
+     network_->Forward(debug, *inputs, nullptr, &scratch_space_, outputs);
++#ifdef __cpp_exceptions
+   } catch (const std::length_error &) {
+     // A layer needs an array with more elements than GENERIC_2D_ARRAY can
+     // hold (number of timesteps of the line x number of features of the
+     // layer). The sizes depend only on the network and on the size of the
+     // image, so the runs on the inverted image below cannot fail this way.
+     tprintf("Image too large to recognize!! Size = %dx%d\n", pixGetWidth(pix), pixGetHeight(pix));
+     pix.destroy();
+     return false;
+   }
++#endif
+   // Check for auto inversion.
+   if (invert_threshold > 0.0f) {
+     float pos_min, pos_mean, pos_sd;

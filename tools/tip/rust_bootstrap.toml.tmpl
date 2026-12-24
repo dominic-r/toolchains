@@ -1,0 +1,25 @@
+profile = "compiler"
+change-id = "ignore"
+
+[llvm]
+download-ci-llvm = false
+ninja = true
+assertions = false
+targets = "X86;AArch64;WebAssembly"
+experimental-targets = ""
+
+[build]
+target = ["x86_64-unknown-linux-gnu"]
+extended = true
+tools = ["cargo", "clippy", "rustfmt"]
+docs = false
+cargo-native-static = true
+description = __DESCRIPTION__
+
+[rust]
+channel = "nightly"
+debuginfo-level = 0
+lld = true
+
+[install]
+prefix = __PREFIX__

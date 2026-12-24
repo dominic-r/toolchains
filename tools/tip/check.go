@@ -1,0 +1,256 @@
+package main
+
+import (
+	"debug/elf"
+	"flag"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// rules holds what tip check enforces. An empty field skips its rule.
+type rules struct {
+	comment string // the compiler line every ELF file and archive must carry in .comment
+	glibc   string // the newest GLIBC_ version an ELF executable or shared library may need
+	minos   string // the minos every Mach-O file and archive member must have
+}
+
+// Shared libraries a Linux file may need without shipping them: glibc and standard Debian/Ubuntu runtime libs.
+var glibcLibs = []string{
+	"libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1", "libresolv.so.2",
+	"libgcc_s.so.1", "libstdc++.so.6", "libz.so.1", "libssl.so.3", "libcrypto.so.3",
+	"libcurl.so.4", "libexpat.so.1", "libevent-2.1.so.7",
+	"ld-linux-x86-64.so.2", "ld-linux-aarch64.so.1",
+}
+
+var glibcVersion = regexp.MustCompile(`^GLIBC_([0-9]+(\.[0-9]+)+)$`)
+
+func runCheck(args []string) int {
+	var r rules
+	fl := flag.NewFlagSet("check", flag.ExitOnError)
+	fl.StringVar(&r.comment, "comment", "", "the only compiler line allowed in ELF .comment sections (empty: skip)")
+	fl.StringVar(&r.glibc, "glibc", "", "the newest glibc version ELF executables and shared libraries may need (empty: skip)")
+	fl.StringVar(&r.minos, "minos", "", "the macOS minimum every Mach-O file must have (empty: skip)")
+	stamp := fl.String("stamp", "", "a file to create when every check passes, for Bazel validation actions")
+	shippedRoot := fl.String("shipped-root", "", "optional archive root directory scanned for shipped shared libraries")
+	_ = fl.Parse(args)
+	if fl.NArg() == 0 {
+		usage()
+	}
+	var problems []string
+	for _, dir := range fl.Args() {
+		p, err := checkWithShipped(dir, *shippedRoot, r)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "tip check:", err)
+			return 1
+		}
+		problems = append(problems, p...)
+	}
+	for _, p := range problems {
+		fmt.Fprintln(os.Stderr, "tip check: "+p)
+	}
+	if len(problems) > 0 {
+		return 1
+	}
+	if *stamp != "" {
+		if err := os.WriteFile(*stamp, nil, 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, "tip check:", err)
+			return 1
+		}
+	}
+	return 0
+}
+
+type checker struct {
+	rules
+	shipped  map[string]bool
+	problems []string
+}
+
+func (c *checker) fail(name, format string, args ...any) {
+	c.problems = append(c.problems, name+": "+fmt.Sprintf(format, args...))
+}
+
+// check returns one line per rule that a file under dir breaks.
+func check(dir string, r rules) ([]string, error) {
+	return checkWithShipped(dir, "", r)
+}
+
+func checkWithShipped(dir, shippedRoot string, r rules) ([]string, error) {
+	c := &checker{rules: r, shipped: map[string]bool{}}
+	if shippedRoot != "" {
+		if err := walk(shippedRoot, func(_ string, d fs.DirEntry) {
+			c.shipped[d.Name()] = true
+		}); err != nil {
+			return nil, err
+		}
+	}
+	var files []string
+	err := walk(dir, func(path string, d fs.DirEntry) {
+		c.shipped[d.Name()] = true
+		if fi, err := os.Stat(path); err == nil && fi.Mode().IsRegular() {
+			files = append(files, path)
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	found := false
+	for _, path := range files {
+		name, _ := filepath.Rel(dir, path)
+		ok, err := c.checkFile(path, name)
+		if err != nil {
+			c.fail(name, "%v", err)
+		}
+		found = found || ok
+	}
+	if !found {
+		c.fail(dir, "no ELF, Mach-O, ar or WebAssembly file to check")
+	}
+	return c.problems, nil
+}
+
+// walk descends into symlinked directories staged by Bazel actions.
+func walk(dir string, fn func(path string, d fs.DirEntry)) error {
+	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			if fi, err := os.Stat(path); err == nil && fi.IsDir() {
+				return walk(path+string(filepath.Separator), fn)
+			}
+		}
+		fn(path, d)
+		return nil
+	})
+}
+
+func (c *checker) checkFile(path, name string) (bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return false, err
+	}
+
+	switch magic(f) {
+	case "elf":
+		ef, err := elf.NewFile(f)
+		if err != nil {
+			return true, err
+		}
+		comments, err := elfComments(ef)
+		if err != nil {
+			return true, err
+		}
+		c.checkComments(name, comments)
+		return true, c.checkLinking(name, ef)
+	case "macho":
+		if parts, ok := fatArchives(f); ok {
+			var members []*io.SectionReader
+			for _, s := range parts {
+				m, err := arMembers(s, s.Size())
+				if err != nil {
+					return true, err
+				}
+				members = append(members, m...)
+			}
+			return true, c.checkMembers(name, members)
+		}
+		minos, err := machoMinos(f)
+		if err != nil {
+			return true, err
+		}
+		c.checkMinos(name, minos)
+		return true, nil
+	case "ar":
+		return true, c.checkArchive(name, f, fi.Size())
+	case "wasm":
+		return true, nil
+	}
+	return false, nil
+}
+
+func elfComments(f *elf.File) ([]string, error) {
+	s := f.Section(".comment")
+	if s == nil {
+		return nil, nil
+	}
+	data, err := s.Data()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, line := range strings.Split(string(data), "\x00") {
+		if line = strings.TrimRight(line, " "); line != "" {
+			out = append(out, line)
+		}
+	}
+	return out, nil
+}
+
+func (c *checker) checkComments(name string, comments []string) {
+	if c.comment == "" {
+		return
+	}
+	slices.Sort(comments)
+	seen := false
+	for _, line := range slices.Compact(comments) {
+		switch {
+		case line == c.comment:
+			seen = true
+		case strings.HasPrefix(line, "Linker: LLD "):
+		default:
+			c.fail(name, "built by '%s', not '%s'", line, c.comment)
+		}
+	}
+	if !seen {
+		c.fail(name, "no object carries '%s'", c.comment)
+	}
+}
+
+func (c *checker) checkLinking(name string, f *elf.File) error {
+	if f.Type != elf.ET_EXEC && f.Type != elf.ET_DYN {
+		return nil
+	}
+	if c.glibc != "" && f.SectionByType(elf.SHT_GNU_VERNEED) != nil {
+		needs, err := f.DynamicVersionNeeds()
+		if err != nil {
+			return err
+		}
+		var versions []string
+		for _, n := range needs {
+			for _, d := range n.Needs {
+				if m := glibcVersion.FindStringSubmatch(d.Dep); m != nil {
+					versions = append(versions, m[1])
+				}
+			}
+		}
+		slices.SortFunc(versions, compareVersions)
+		for _, v := range slices.Compact(versions) {
+			if compareVersions(v, c.glibc) > 0 {
+				c.fail(name, "needs GLIBC_%s, newer than %s", v, c.glibc)
+			}
+		}
+	}
+	libs, err := f.ImportedLibraries()
+	if err != nil {
+		return err
+	}
+	for _, lib := range libs {
+		if !slices.Contains(glibcLibs, lib) && !c.shipped[lib] {
+			c.fail(name, "needs %s, which is neither glibc's nor shipped", lib)
+		}
+	}
+	return nil
+}

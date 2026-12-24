@@ -1,0 +1,69 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_go//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke", "tip_version")
+load("//bazel:go.bzl", "tip_go_toolchain")
+
+_GOEXPERIMENT = "runtimesecret,runtimefreegc,mapsplitgroup,newinliner,heapminimum512kib,simd"
+
+tip_go_toolchain(
+    name = "toolchain",
+    srcs = "@upstream_go//:srcs",
+    goexperiment = _GOEXPERIMENT,
+    root_file = "@upstream_go//:LICENSE",
+    version = tip_version("go"),
+)
+
+pkg_files(
+    name = "tree",
+    srcs = [":toolchain"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "go",
+    srcs = [":tree"],
+    check = {
+        "glibc": "2.41",
+    },
+    check_dirs = [
+        "go/bin",
+        "go/pkg/tool",
+    ],
+    manifest_prefix = "go",
+    package_dir = "",
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    checks = [
+        {"file": "VERSION"},
+        {"file": "D5_BUILD_STAMP"},
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {
+            "run": [
+                "bin/go",
+                "env",
+                "GOEXPERIMENT",
+            ],
+            "stdout": _GOEXPERIMENT,
+        },
+        {
+            "run": [
+                "bin/go",
+                "env",
+                "CGO_ENABLED",
+            ],
+            "stdout": "0",
+        },
+        {
+            "run": [
+                "bin/go",
+                "run",
+                "test/helloworld.go",
+            ],
+            "contains": "hello, world",
+        },
+    ],
+)

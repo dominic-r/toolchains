@@ -1,0 +1,36 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("@upstream_copybara//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive")
+load("//bazel:native.bzl", "native_toolchain_build")
+
+exports_files(["upstream.BUILD"])
+
+native_toolchain_build(
+    name = "copybara_build",
+    boot_jdk_files = "@tip_jdk//:tree",
+    boot_jdk_root = "@tip_jdk//:release",
+    kind = "copybara",
+    mnemonic = "CopybaraBuild",
+    out_dir = "copybara",
+    root_file = "@upstream_copybara//:upstream.tar.gz",
+    srcs = "@upstream_copybara//:srcs",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+)
+
+pkg_files(
+    name = "tree",
+    srcs = [":copybara_build"],
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "copybara",
+    srcs = [":tree"],
+    check = {},
+    manifest_prefix = "copybara",
+    package_dir = "",
+    upstream_ref = COMMIT,
+)

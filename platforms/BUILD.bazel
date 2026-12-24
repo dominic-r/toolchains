@@ -1,0 +1,44 @@
+# Target and execution platforms for d5toolchains (linux/amd64 + wasi_wasm32 only).
+package(default_visibility = ["//visibility:public"])
+
+constraint_setting(name = "cc")
+
+constraint_value(
+    name = "zig",
+    constraint_setting = ":cc",
+)
+
+constraint_value(
+    name = "wasi_sdk",
+    constraint_setting = ":cc",
+)
+
+platform(
+    name = "linux_amd64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+        "@zig_sdk//libc:gnu.2.41",
+        ":zig",
+    ],
+)
+
+platform(
+    name = "linux_exec",
+    constraint_values = [
+        "@zig_sdk//libc:gnu.2.41",
+        ":zig",
+    ],
+    parents = ["@platforms//host"],
+)
+
+# WebAssembly for WASI preview 1 built with wasi-sdk (@wasi_sdk's toolchain): zig's libc++ for WASI lacks
+# threads and file streams needed by tesseract.
+platform(
+    name = "wasi_wasm32",
+    constraint_values = [
+        "@platforms//os:wasi",
+        "@platforms//cpu:wasm32",
+        ":wasi_sdk",
+    ],
+)

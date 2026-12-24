@@ -1,0 +1,81 @@
+load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("//bazel:archive.bzl", "cc_public_headers", "tip_archive", "tip_smoke")
+
+cc_static_library(
+    name = "gmp",
+    tags = ["manual"],
+    target_compatible_with = ["//platforms:zig"],
+    deps = ["@gmp"],
+)
+
+cc_static_library(
+    name = "mpfr",
+    tags = ["manual"],
+    target_compatible_with = ["//platforms:zig"],
+    deps = ["@mpfr"],
+)
+
+pkg_files(
+    name = "lib",
+    srcs = [
+        ":gmp",
+        ":mpfr",
+    ],
+    attributes = pkg_attributes(mode = "0644"),
+    prefix = "lib",
+    tags = ["manual"],
+)
+
+cc_public_headers(
+    name = "headers",
+    tags = ["manual"],
+    target_compatible_with = ["//platforms:zig"],
+    deps = [
+        "@gmp",
+        "@mpfr",
+    ],
+)
+
+pkg_files(
+    name = "include",
+    srcs = [":headers"],
+    attributes = pkg_attributes(mode = "0644"),
+    prefix = "include",
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "root",
+    srcs = [
+        "@gmp//:COPYING.LESSERv3",
+        "@mpfr//:COPYING.LESSER",
+    ],
+    attributes = pkg_attributes(mode = "0644"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "mpfr",
+    srcs = [
+        ":include",
+        ":lib",
+        ":root",
+    ],
+    check = {
+        "comment": "clang version 20.1.2 (https://github.com/ziglang/zig-bootstrap 7ef74e656cf8ddbd6bf891a8475892aa1afa6891)",
+        "glibc": "2.41",
+    },
+    upstream_ref = "mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5",
+)
+
+tip_smoke(
+    name = "smoke",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"file": "lib/libgmp.a"},
+        {"file": "lib/libmpfr.a"},
+        {"file": "include/gmp.h"},
+        {"file": "include/mpfr.h"},
+    ],
+)

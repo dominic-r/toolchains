@@ -1,0 +1,172 @@
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@tip_env//:env.bzl", "TIP_VERSION")
+load("@upstream_tesseract//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("@tip_deps//:deps.bzl", "LEPTONICA_VER", "WASI_SDK_TAG")
+
+_FLAGS = "-O3 -msimd128 -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_SIGNAL"
+
+_EXPORTS = [
+    "_initialize",
+    "malloc",
+    "free",
+    "TessVersion",
+    "TessBaseAPICreate",
+    "TessBaseAPIInit3",
+    "TessBaseAPISetImage",
+    "TessBaseAPISetPageSegMode",
+    "TessBaseAPISetSourceResolution",
+    "TessBaseAPISetVariable",
+    "TessBaseAPIGetUTF8Text",
+    "TessDeleteText",
+    "TessBaseAPIClear",
+    "TessBaseAPIEnd",
+    "TessBaseAPIDelete",
+]
+
+cmake(
+    name = "leptonica",
+    build_data = ["wasi_shim.h"],
+    cache_entries = {
+        "BUILD_PROG": "OFF",
+        "BUILD_SHARED_LIBS": "OFF",
+        "CMAKE_C_COMPILER_LAUNCHER": "",
+        "CMAKE_C_FLAGS": _FLAGS + " -DNO_CONSOLE_IO -include $$EXT_BUILD_ROOT$$/$(execpath wasi_shim.h)",
+        "ENABLE_GIF": "OFF",
+        "ENABLE_JPEG": "OFF",
+        "ENABLE_OPENJPEG": "OFF",
+        "ENABLE_PNG": "OFF",
+        "ENABLE_TIFF": "OFF",
+        "ENABLE_WEBP": "OFF",
+        "ENABLE_ZLIB": "OFF",
+        "SW_BUILD": "OFF",
+    },
+    env = {"CCACHE_DISABLE": "1"},
+    generate_args = ["-GNinja"],
+    lib_source = "@leptonica_src//:srcs",
+    out_static_libs = ["libleptonica.a"],
+    tags = ["manual"],
+    target_compatible_with = ["//platforms:wasi_sdk"],
+)
+
+cmake(
+    name = "libtesseract",
+    cache_entries = {
+        "BUILD_SHARED_LIBS": "OFF",
+        "BUILD_TESTS": "OFF",
+        "BUILD_TRAINING_TOOLS": "OFF",
+        "CMAKE_C_COMPILER_LAUNCHER": "",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "",
+        "CMAKE_CXX_FLAGS": _FLAGS + " -fno-exceptions -ffile-prefix-map=$$EXT_BUILD_ROOT$$/=",
+        "CMAKE_C_FLAGS": _FLAGS,
+        "DISABLED_LEGACY_ENGINE": "ON",
+        "DISABLE_ARCHIVE": "ON",
+        "DISABLE_CURL": "ON",
+        "DISABLE_TIFF": "ON",
+        "ENABLE_NATIVE": "OFF",
+        "ENABLE_OPENCL": "OFF",
+        "ENABLE_PRECOMPILED_HEADERS": "OFF",
+        "FAST_FLOAT": "ON",
+        "GRAPHICS_DISABLED": "ON",
+        "INSTALL_CONFIGS": "OFF",
+        "LEPT_TIFF_RESULT": "1",
+        "OPENMP_BUILD": "OFF",
+        "USE_SYSTEM_ICU": "OFF",
+    },
+    env = {"CCACHE_DISABLE": "1"},
+    generate_args = [
+        "-GNinja",
+        "-DLEPT_TIFF_RESULT__TRYRUN_OUTPUT=",
+    ],
+    install = False,
+    lib_source = "@upstream_tesseract//:srcs",
+    out_include_dir = "",
+    out_static_libs = ["libtesseract.a"],
+    postfix_script = "mkdir -p $$INSTALLDIR/lib && cp libtesseract.a $$INSTALLDIR/lib/",
+    tags = ["manual"],
+    target_compatible_with = ["//platforms:wasi_sdk"],
+    targets = ["libtesseract"],
+    deps = [":leptonica"],
+)
+
+cc_binary(
+    name = "tesseract",
+    srcs = ["wasi_stubs.cpp"],
+    copts = [
+        "-O3",
+        "-msimd128",
+        "-fno-exceptions",
+    ],
+    linkopts = [
+        "-mexec-model=reactor",
+        "-Wl,--strip-debug",
+    ] + ["-Wl,--export=" + s for s in _EXPORTS] + [
+        "-lwasi-emulated-mman",
+        "-lwasi-emulated-process-clocks",
+        "-lwasi-emulated-signal",
+    ],
+    tags = ["manual"],
+    target_compatible_with = ["//platforms:wasi_sdk"],
+    deps = [":libtesseract"],
+)
+
+write_file(
+    name = "versions",
+    out = "VERSIONS",
+    content = [
+        "tesseract " + (TIP_VERSION if TIP_VERSION != "dev" else "tesseract-dev").removeprefix("tesseract-"),
+        "leptonica " + LEPTONICA_VER,
+        "wasi-sdk " + WASI_SDK_TAG,
+        "",
+    ],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "root",
+    srcs = [
+        ":tesseract",
+        ":versions",
+        "@upstream_tesseract//:LICENSE",
+    ],
+    attributes = pkg_attributes(mode = "0644"),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "include",
+    srcs = [
+        "@upstream_tesseract//:LICENSE",
+        "@upstream_tesseract//:include/tesseract/capi.h",
+    ],
+    attributes = pkg_attributes(mode = "0644"),
+    prefix = "include/tesseract",
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "tesseract",
+    srcs = [
+        ":include",
+        ":root",
+    ],
+    check = {},
+    upstream_ref = COMMIT,
+    wasm = True,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":wasi_wasm32",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {
+            "exports": _EXPORTS + ["memory"],
+            "imports": ["wasi_snapshot_preview1"],
+            "wasm": "tesseract.wasm",
+        },
+    ],
+)

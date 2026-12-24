@@ -1,0 +1,41 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_pebble//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("//bazel:go.bzl", "tip_go_binary")
+
+tip_go_binary(
+    name = "pebble_bin",
+    srcs = "@upstream_pebble//:srcs",
+    out = "pebble",
+    go_mod = "@upstream_pebble//:go.mod",
+    package = "./cmd/pebble",
+)
+
+pkg_files(
+    name = "bin",
+    srcs = [":pebble_bin"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "root",
+    srcs = ["@upstream_pebble//:licenses"],
+    attributes = pkg_attributes(mode = "0644"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "pebble",
+    srcs = [":bin", ":root"],
+    check = {"glibc": "2.41"},
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"run": ["pebble", "-h"], "contains": "config"},
+    ],
+)

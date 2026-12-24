@@ -1,0 +1,22 @@
+# Shared Bazel rules, linux/amd64 platform settings, d5-internal stamping, and pinned toolchains.
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "archive.bzl",
+    "go.bzl",
+    "native.bzl",
+    "rules_foreign_cc-wasi.patch",
+    "rust.bzl",
+    "stamp.bzl",
+    "toolchains.bzl",
+    "upstream.bzl",
+    "wasi_sdk.bzl",
+])
+
+config_setting(
+    name = "linux_amd64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+)

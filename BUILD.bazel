@@ -1,0 +1,9 @@
+# Root package of d5toolchains (mirrored via Copybara to github.com/dominic-r/toolchains).
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "LICENSE",
+    "MANIFEST.json",
+    "MODULE.bazel",
+    "README.md",
+])

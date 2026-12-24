@@ -1,0 +1,130 @@
+package main
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestPlatformOf(t *testing.T) {
+	var overrides platformFlag
+	if err := overrides.Set("custom-*=darwin-arm64"); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"go1.28.99-d5.20261219.2.linux-amd64.tar.gz":             "linux-amd64",
+		"quickjs-v0.18.0-d5.20261219.2.wasi-wasm32.tar.gz":       "wasi-wasm32",
+		"custom-archive.tar.gz":                                  "darwin-arm64",
+		"mpfr-4.2.2-gmp-6.3.0-d5.20261219.1.darwin-arm64.tar.gz": "darwin-arm64",
+	} {
+		got, err := platformOf(name, overrides)
+		if err != nil || got != want {
+			t.Errorf("platformOf(%q) = %q, %v; want %q", name, got, err, want)
+		}
+	}
+	if _, err := platformOf("x.linux-amd64.darwin-arm64.tar.gz", nil); err == nil {
+		t.Error("platformOf accepted a name holding two platforms")
+	}
+	if _, err := platformOf("latest.yml", nil); err == nil {
+		t.Error("platformOf(latest.yml) without --platform succeeded")
+	}
+}
+
+func TestManifestRequestRequiresExplicitSpotFlags(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "buf-v1.76.0-d5.20261219.1.linux-amd64.tar.gz")
+	writeFile(t, dir, filepath.Base(file), "x")
+
+	spotReq, err := manifestRequest(signOptions{
+		Tag:     "buf-v1.76.0-d5.20261219.1-g494aebd61",
+		Product: "tip-buf",
+		Commit:  strings.Repeat("b", 40),
+		RunID:   "42/1",
+	}, []string{file})
+	if err != nil {
+		t.Fatalf("manifestRequest(spot): %v", err)
+	}
+	if spotReq.Release != "r20261219.1" || spotReq.RunID != "42/1" || spotReq.Artifacts[0].Product != "tip-buf" {
+		t.Errorf("spotReq = %+v", spotReq)
+	}
+
+	if _, err := manifestRequest(signOptions{Tag: "buf-v1.76.0-d5.20261219.1-g494aebd61"}, []string{file}); err == nil {
+		t.Error("manifestRequest accepted missing --product/--commit/--run-id")
+	}
+}
+
+func TestSignWithTokenFile(t *testing.T) {
+	dir := t.TempDir()
+	archive := "quickjs-v0.18.0-d5.20261219.2.wasi-wasm32.tar.gz"
+	writeFile(t, dir, archive, "archive bytes")
+	tokFile := filepath.Join(dir, "token")
+	if err := os.WriteFile(tokFile, []byte("spot-bearer-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sum, err := fileSHA256(filepath.Join(dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	envelope := `{"format":"d5.manifest-attestation.v1","artifacts":[{"file":"` + archive + `","sha256":"` + sum + `"}]}` + "\n"
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req signManifestRequest
+		if r.URL.Path != signManifestPath || r.Header.Get("Authorization") != "" ||
+			json.NewDecoder(r.Body).Decode(&req) != nil || req.Key != "spot-bearer-token" ||
+			req.Release != "r20261219.2" || req.Artifacts[0].Product != "tip-quickjs" {
+			http.Error(w, "unexpected request", http.StatusBadRequest)
+			return
+		}
+		resp, _ := json.Marshal(map[string]any{"manifestEnvelope": []byte(envelope)})
+		_, _ = io.WriteString(w, xssiPrefix+string(resp))
+	}))
+	defer srv.Close()
+
+	out := filepath.Join(t.TempDir(), "attestation.d5.json")
+	err = sign(signOptions{
+		Server:    srv.URL,
+		Tag:       "quickjs-v0.18.0-d5.20261219.2-gd7215b0ad",
+		Out:       out,
+		Product:   "tip-quickjs",
+		Commit:    strings.Repeat("a", 40),
+		RunID:     "99/1",
+		TokenFile: tokFile,
+	}, []string{filepath.Join(dir, archive)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(out)
+	if string(data) != envelope {
+		t.Errorf("attestation.d5.json = %q, want %q", data, envelope)
+	}
+}
+
+func TestCheckManifest(t *testing.T) {
+	req := signManifestRequest{Artifacts: []signArtifact{{File: "a.linux-amd64.tar.gz", SHA256: "1"}, {File: "b.linux-arm64.tar.gz", SHA256: "2"}}}
+	entry := func(file, sum string) string { return `{"file":"` + file + `","sha256":"` + sum + `"}` }
+	manifest := func(entries ...string) []byte { return []byte(`{"artifacts":[` + strings.Join(entries, ",") + `]}`) }
+	if err := checkManifest(req, manifest(entry("b.linux-arm64.tar.gz", "2"), entry("a.linux-amd64.tar.gz", "1"))); err != nil {
+		t.Errorf("valid manifest refused: %v", err)
+	}
+	for name, envelope := range map[string][]byte{
+		"missing file": manifest(entry("a.linux-amd64.tar.gz", "1")),
+		"wrong sum":    manifest(entry("a.linux-amd64.tar.gz", "1"), entry("b.linux-arm64.tar.gz", "9")),
+		"not JSON":     []byte("not json"),
+	} {
+		if err := checkManifest(req, envelope); err == nil {
+			t.Errorf("checkManifest accepted %s", name)
+		}
+	}
+}
+
+func writeFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

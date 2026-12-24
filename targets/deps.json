@@ -1,0 +1,31 @@
+{
+  "leptonica": {
+    "repo": "DanBloomberg/leptonica",
+    "tag": "1.87.0",
+    "tag_pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+    "version": "1.87.0",
+    "url": "https://github.com/DanBloomberg/leptonica/archive/refs/tags/1.87.0.tar.gz",
+    "strip_prefix": "leptonica-1.87.0",
+    "sha256": "fa2b40c5caea96d1bb93a97486262aed8731b69ce25a84a6bf5d25323e33f631"
+  },
+  "wasi_sdk": {
+    "repo": "WebAssembly/wasi-sdk",
+    "tag": "wasi-sdk-34",
+    "tag_pattern": "^wasi-sdk-[0-9]+$",
+    "version": "34.0",
+    "asset_pattern": "^wasi-sdk-[0-9]+\\.[0-9]+-x86_64-linux\\.tar\\.gz$",
+    "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz",
+    "strip_prefix": "wasi-sdk-34.0-x86_64-linux",
+    "sha256": "b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4"
+  },
+  "zig_llvm": {
+    "repo": "llvm/llvm-project",
+    "tag": "llvmorg-23.1.8",
+    "tag_pattern": "^llvmorg-23\\.[0-9]+\\.[0-9]+$",
+    "version": "23.1.8",
+    "asset_pattern": "^llvm-project-23\\.[0-9]+\\.[0-9]+\\.src\\.tar\\.xz$",
+    "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.8/llvm-project-23.1.8.src.tar.xz",
+    "strip_prefix": "llvm-project-23.1.8.src",
+    "sha256": "3c29e3e3f31b01df916fabbbf3590bb1901e6e88f96daa1891f9722a33916433"
+  }
+}

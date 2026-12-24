@@ -1,0 +1,61 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_llvm//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("//bazel:native.bzl", "native_toolchain_build")
+
+exports_files(["upstream.BUILD"])
+
+native_toolchain_build(
+    name = "llvm_tblgen",
+    kind = "llvm-tblgen",
+    mnemonic = "LLVMTblgenBuild",
+    out_dir = "tblgen",
+    root_file = "@upstream_llvm//:LICENSE.TXT",
+    srcs = "@upstream_llvm//:srcs",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+)
+
+native_toolchain_build(
+    name = "llvm_build",
+    host_tool = ":llvm_tblgen",
+    kind = "llvm",
+    mnemonic = "LLVMBuild",
+    out_dir = "llvm",
+    root_file = "@upstream_llvm//:LICENSE.TXT",
+    srcs = "@upstream_llvm//:srcs",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+)
+
+pkg_files(
+    name = "tree",
+    srcs = [":llvm_build"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "llvm",
+    srcs = [":tree"],
+    check = {"glibc": "2.41"},
+    check_dirs = ["llvm/bin"],
+    manifest_prefix = "llvm",
+    package_dir = "",
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":linux_amd64",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"file": "LICENSE.TXT"},
+        {"run": ["bin/clang", "--version"], "contains": "clang version"},
+        {"run": ["bin/ld.lld", "--version"], "contains": "LLD"},
+    ],
+)

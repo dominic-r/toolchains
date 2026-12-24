@@ -1,0 +1,58 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_zig//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("//bazel:native.bzl", "native_toolchain_build")
+
+exports_files(["upstream.BUILD"])
+
+native_toolchain_build(
+    name = "zig_host",
+    extra_root = "@zig_llvm_src//:LICENSE.TXT",
+    extra_srcs = ["@zig_llvm_src//:srcs"],
+    kind = "zig-host",
+    mnemonic = "ZigHostBuild",
+    out_dir = "zig_host",
+    root_file = "@upstream_zig//:LICENSE",
+    srcs = "@upstream_zig//:srcs",
+    target_compatible_with = ["//platforms:zig"],
+)
+
+native_toolchain_build(
+    name = "zig_build",
+    extra_root = "@zig_llvm_src//:LICENSE.TXT",
+    extra_srcs = ["@zig_llvm_src//:srcs"],
+    host_tool = ":zig_host",
+    kind = "zig",
+    mnemonic = "ZigBuild",
+    out_dir = "zig",
+    root_file = "@upstream_zig//:LICENSE",
+    srcs = "@upstream_zig//:srcs",
+    target_compatible_with = ["//platforms:zig"],
+)
+
+pkg_files(
+    name = "tree",
+    srcs = [":zig_build"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "zig",
+    srcs = [":tree"],
+    check = {"glibc": "2.41"},
+    check_dirs = ["zig"],
+    manifest_prefix = "zig",
+    package_dir = "",
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":linux_amd64",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"file": "LICENSE"},
+        {"run": ["zig", "version"], "contains": "0."},
+    ],
+)

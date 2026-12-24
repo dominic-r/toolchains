@@ -1,0 +1,108 @@
+{
+  "buf": {
+    "repo": "bufbuild/buf",
+    "sha": "494aebd61a97f37ecc89458445b1a659d9d23633",
+    "delete": [
+      "private/pkg/storage/storagetesting/testdata/symlink_loop"
+    ]
+  },
+  "caddy": {
+    "repo": "caddyserver/caddy",
+    "sha": "5e8b49ad6fd12e6509f48b92b66b8c1416917f09"
+  },
+  "copybara": {
+    "repo": "google/copybara",
+    "sha": "1915ee679fd7eb7de72c2c6d346d63f68a963b1e"
+  },
+  "esbuild": {
+    "repo": "evanw/esbuild",
+    "sha": "f6058f8364fe7ab91ca57a83e02577ed74c9cae4"
+  },
+  "git": {
+    "repo": "git/git",
+    "tag": "v2.98.0",
+    "tag_pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
+    "sha": "dec13ab65fd1479d0d70a320aeac692fd289dcf2",
+    "sha256": "864c8cd1b42ec9387999b4e9bc150ea64d111c6fc5f6066601fde8cf03153a66"
+  },
+  "go": {
+    "repo": "golang/go",
+    "sha": "203c30e5a71d9c7be4c271af79364a1120c6c541",
+    "sha256": "75f820aaa62ab5f235090c423979fb2ec34bd133d2310900600e401a3633e577"
+  },
+  "jdk": {
+    "repo": "openjdk/jdk25u",
+    "sha": "d17dc611d056e915062e13404c1f6c7a15dfe6e7"
+  },
+  "llvm": {
+    "repo": "llvm/llvm-project",
+    "sha": "6998be03229762fa41b5e9ae295142a8d7fb0660"
+  },
+  "node": {
+    "repo": "nodejs/node",
+    "sha": "1083142e4894beb5806100513770aabcba93f52b"
+  },
+  "oxlint": {
+    "repo": "oxc-project/oxc",
+    "sha": "3a37c6d4f39e369d771c836ffe8a701adeffb2c6"
+  },
+  "pebble": {
+    "repo": "letsencrypt/pebble",
+    "sha": "e06fce8a9af1e101bbad86ee22601bdac30377e5"
+  },
+  "pgbouncer": {
+    "repo": "pgbouncer/pgbouncer",
+    "sha": "edbf639307eaa27dcf1ae38363f7032baaaed920"
+  },
+  "protoc": {
+    "repo": "protocolbuffers/protobuf",
+    "sha": "2c74169b34066ceb8ddb6b882fcb3fb32d737a55"
+  },
+  "quickjs": {
+    "repo": "quickjs-ng/quickjs",
+    "sha": "d7215b0ad3fc2c562e8317fd9bca058fd4863804"
+  },
+  "restic": {
+    "repo": "restic/restic",
+    "sha": "9c88ff768f10c192dc6a87619a65a16374080e33"
+  },
+  "rust": {
+    "repo": "rust-lang/rust",
+    "sha": "7e1da703d5746375a7ec01669c778dc0e2246c35"
+  },
+  "swc": {
+    "repo": "swc-project/swc",
+    "sha": "65fc676f591025c3cdd388a7fb2f152235473344"
+  },
+  "tailscale": {
+    "repo": "tailscale/tailscale",
+    "sha": "71dd0c84df5ff1b85cbe07bf5bdcef1a51b48238"
+  },
+  "tesseract": {
+    "repo": "tesseract-ocr/tesseract",
+    "sha": "4292f6890aa86ef64eba32090358f40f69dd6d28",
+    "patches": [
+      "wasi.patch"
+    ]
+  },
+  "typst": {
+    "repo": "typst/typst",
+    "sha": "172df910adba27499c471d187b2b4461ea109828"
+  },
+  "victorialogs": {
+    "repo": "VictoriaMetrics/VictoriaLogs",
+    "sha": "776f2139246cbc63b0a2bbaa91027f6af05654ba"
+  },
+  "victoriametrics": {
+    "repo": "VictoriaMetrics/VictoriaMetrics",
+    "sha": "902a7d89c61648426ddf12cf2630e2fda417a92c"
+  },
+  "zig": {
+    "repo": "ziglang/zig",
+    "sha": "18ce961fca33704095d3d09ddbc34703164812d0"
+  },
+  "zoekt": {
+    "repo": "sourcegraph/zoekt",
+    "sha": "5405482efa8700113962a0ea3a9522956478c5c6"
+  }
+}

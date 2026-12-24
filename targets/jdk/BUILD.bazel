@@ -1,0 +1,38 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_jdk//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive")
+load("//bazel:native.bzl", "native_toolchain_build")
+
+exports_files(["upstream.BUILD"])
+
+native_toolchain_build(
+    name = "jdk_build",
+    boot_jdk_files = "@tip_jdk//:tree",
+    boot_jdk_root = "@tip_jdk//:release",
+    kind = "jdk",
+    mnemonic = "OpenJDK25Build",
+    out_dir = "jdk",
+    root_file = "@upstream_jdk//:LICENSE",
+    srcs = "@upstream_jdk//:srcs",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+)
+
+pkg_files(
+    name = "tree",
+    srcs = [":jdk_build"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "jdk",
+    srcs = [":tree"],
+    check = {"glibc": "2.41"},
+    check_dirs = ["jdk/bin"],
+    manifest_prefix = "jdk",
+    package_dir = "",
+    upstream_ref = COMMIT,
+)
