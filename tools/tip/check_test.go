@@ -16,11 +16,18 @@ func TestCheck(t *testing.T) {
 	linux := rules{comment: zigClang, glibc: "2.41"}
 	empty := t.TempDir()
 	linked := t.TempDir()
-	target, err := filepath.Abs("testdata/glibc_2.42")
+	realTarget := filepath.Join(t.TempDir(), "glibc_2.42")
+	if err := os.MkdirAll(realTarget, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gettidBytes, err := os.ReadFile("testdata/glibc_2.42/gettid")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, filepath.Join(linked, "lib")); err != nil {
+	if err := os.WriteFile(filepath.Join(realTarget, "gettid"), gettidBytes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realTarget, filepath.Join(linked, "lib")); err != nil {
 		t.Fatal(err)
 	}
 	wasm := t.TempDir()
