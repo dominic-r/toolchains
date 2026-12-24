@@ -261,6 +261,9 @@ func copyDirTree(src, dst string) error {
 		if err != nil {
 			return err
 		}
+		if rel == "BUILD.bazel" || rel == "BUILD" || rel == "WORKSPACE" || rel == "commit.bzl" {
+			return nil
+		}
 		target := filepath.Join(dst, rel)
 		if d.IsDir() {
 			return os.MkdirAll(target, 0o755)
