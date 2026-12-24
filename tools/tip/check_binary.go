@@ -75,12 +75,18 @@ func (c *checker) checkMembers(name string, members []*io.SectionReader) error {
 	return nil
 }
 
+const maxFatArches = 64
+
 func fatArchives(r io.ReaderAt) (parts []*io.SectionReader, ok bool) {
 	hdr := make([]byte, 8)
 	if _, err := r.ReadAt(hdr, 0); err != nil || binary.BigEndian.Uint32(hdr) != macho.MagicFat {
 		return nil, false
 	}
 	n := binary.BigEndian.Uint32(hdr[4:])
+	if n == 0 || n > maxFatArches {
+		return nil, false
+	}
+	parts = make([]*io.SectionReader, 0, n)
 	arch := make([]byte, 20)
 	for i := range n {
 		if _, err := r.ReadAt(arch, 8+int64(i)*20); err != nil {
@@ -92,7 +98,7 @@ func fatArchives(r io.ReaderAt) (parts []*io.SectionReader, ok bool) {
 		}
 		parts = append(parts, s)
 	}
-	return parts, n > 0
+	return parts, true
 }
 
 func arMembers(r io.ReaderAt, size int64) ([]*io.SectionReader, error) {
