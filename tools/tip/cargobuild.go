@@ -64,10 +64,19 @@ func execCargoBuild(srcDir, pkg string, bins, outs []string, cacheDir, rustRoot,
 
 	cmdArgs := []string{"build", "--release", "--locked", "--target-dir", targetDir}
 	if pkg != "" {
+		if strings.HasPrefix(pkg, "-") {
+			return fmt.Errorf("invalid --package %q", pkg)
+		}
 		cmdArgs = append(cmdArgs, "--package", pkg)
 	}
 	for _, b := range bins {
+		if strings.HasPrefix(b, "-") {
+			return fmt.Errorf("invalid --bins entry %q", b)
+		}
 		cmdArgs = append(cmdArgs, "--bin", b)
+	}
+	if err := validateCargoExtraArgs(extra); err != nil {
+		return err
 	}
 	cmdArgs = append(cmdArgs, extra...)
 
@@ -141,6 +150,34 @@ func copyExecFile(src, dst string, mode os.FileMode) error {
 		return err
 	}
 	return out.Close()
+}
+
+func validateCargoExtraArgs(extra []string) error {
+	for i := 0; i < len(extra); i++ {
+		arg := extra[i]
+		if strings.ContainsAny(arg, "\x00\r\n") {
+			return fmt.Errorf("cargo extra flag %q contains control characters", arg)
+		}
+		switch arg {
+		case "--no-default-features", "--all-features", "--offline", "--frozen", "--verbose", "-v", "--quiet", "-q":
+			continue
+		case "--features", "-F", "--target", "--profile", "--jobs", "-j":
+			if i+1 >= len(extra) || extra[i+1] == "" || strings.HasPrefix(extra[i+1], "-") || strings.ContainsAny(extra[i+1], "\x00\r\n") {
+				return fmt.Errorf("cargo flag %q requires a safe value", arg)
+			}
+			i++
+			continue
+		}
+		flagName, val, ok := strings.Cut(arg, "=")
+		if ok && val != "" && !strings.HasPrefix(val, "-") {
+			switch flagName {
+			case "--features", "-F", "--target", "--profile", "--jobs", "-j":
+				continue
+			}
+		}
+		return fmt.Errorf("disallowed cargo flag %q", arg)
+	}
+	return nil
 }
 
 func cargoBaseEnv() []string {
