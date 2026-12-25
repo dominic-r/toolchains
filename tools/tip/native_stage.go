@@ -5,17 +5,43 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 )
 
-var (
-	safeNodeRelRe = regexp.MustCompile(`^[A-Za-z0-9/._-]+$`)
-	hostLibDirs   = []string{"/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu", "/lib64", "/usr/lib64"}
-)
+var safeNodeRelRe = regexp.MustCompile(`^[A-Za-z0-9/._-]+$`)
 
-func applyPostInstall(stage string, spec *nativeSpec) error {
+const opensslFIPSConfHeader = `openssl_conf = openssl_init
+
+[openssl_init]
+providers = provider_sect
+alg_section = algorithm_sect
+
+[provider_sect]
+fips = fips_sect
+base = base_sect
+
+[base_sect]
+activate = 1
+
+[algorithm_sect]
+default_properties = fips=yes
+
+`
+
+func applyPostInstall(stage string, depDirs []string, spec *nativeSpec) error {
+	if len(spec.StageDepFiles) > 0 {
+		if err := stageDepFiles(depDirs, stage, spec.StageDepFiles); err != nil {
+			return err
+		}
+	}
+	if spec.OpenSSLFIPSInstall {
+		if err := runOpenSSLFIPSInstall(stage); err != nil {
+			return err
+		}
+	}
 	if len(spec.BinSymlinks) > 0 {
 		if err := createBinSymlinks(stage, spec.BinSymlinks); err != nil {
 			return err
@@ -44,39 +70,123 @@ func applyPostInstall(stage string, spec *nativeSpec) error {
 			return err
 		}
 	}
+	return relocatePkgConfigFiles(stage)
+}
+
+// relocatePkgConfigFiles rewrites hardcoded build-staging prefixes inside
+// <stage>/lib{,64}/pkgconfig/*.pc to the relocatable pkg-config expression
+// ${pcfiledir}/../.. so downstream Bazel sandboxes resolve headers and static
+// archives inside the mounted dependency prefix rather than a deleted temp dir.
+func relocatePkgConfigFiles(stage string) error {
+	absStage, err := filepath.Abs(stage)
+	if err != nil {
+		return err
+	}
+	old := []byte(absStage)
+	reloc := []byte("${pcfiledir}/../..")
+	for _, sub := range []string{"lib/pkgconfig", "lib64/pkgconfig"} {
+		pcDir := filepath.Join(absStage, sub)
+		entries, err := os.ReadDir(pcDir)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return err
+		}
+		for _, e := range entries {
+			if !e.Type().IsRegular() || !strings.HasSuffix(e.Name(), ".pc") {
+				continue
+			}
+			p := filepath.Join(pcDir, e.Name())
+			data, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			if !bytes.Contains(data, old) {
+				continue
+			}
+			updated := bytes.ReplaceAll(data, old, reloc)
+			if err := os.WriteFile(p, updated, 0o644); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
-func bundleSharedLibs(stage string, libs []string) error {
-	libDir := filepath.Join(stage, "lib")
-	if err := os.MkdirAll(libDir, 0o755); err != nil {
-		return err
+func stageDepFiles(depDirs []string, stage string, files map[string]string) error {
+	byName := make(map[string]string, len(depDirs))
+	for _, d := range depDirs {
+		byName[filepath.Base(d)] = d
 	}
-	for _, lib := range libs {
-		if err := validateSingleName("bundle_shared_libs", lib); err != nil {
+	for _, specSrc := range sortedKeys(files) {
+		dstRel := files[specSrc]
+		depName, srcRel, ok := strings.Cut(specSrc, ":")
+		if !ok || depName == "" {
+			return fmt.Errorf("stage_dep_files: key %q must have format '<dep>:<relpath>'", specSrc)
+		}
+		depRoot, exists := byName[depName]
+		if !exists {
+			return fmt.Errorf("stage_dep_files: unknown dep %q in %q", depName, specSrc)
+		}
+		if err := validateRelPath("stage_dep_files source", srcRel); err != nil {
 			return err
 		}
-		found := false
-		for _, dir := range hostLibDirs {
-			cand := filepath.Join(dir, lib)
-			realPath, err := filepath.EvalSymlinks(cand)
-			if err != nil {
-				continue
-			}
-			if isForbiddenSymlinkTarget(realPath) {
-				return fmt.Errorf("shared library %s resolves to forbidden path %s", cand, realPath)
-			}
-			if err := installFile(realPath, filepath.Join(libDir, lib), 0o755); err != nil {
-				return err
-			}
-			found = true
-			break
+		if err := validateRelPath("stage_dep_files dest", dstRel); err != nil {
+			return err
 		}
-		if !found {
-			return fmt.Errorf("shared library %s not found on host", lib)
+		fullSrc := filepath.Join(depRoot, srcRel)
+		realSrc, err := filepath.EvalSymlinks(fullSrc)
+		if err != nil {
+			return err
+		}
+		if isForbiddenSymlinkTarget(realSrc) {
+			return fmt.Errorf("stage_dep_files: %s resolves to forbidden host path %s", fullSrc, realSrc)
+		}
+		fi, err := os.Stat(realSrc)
+		if err != nil {
+			return err
+		}
+		mode := fs.FileMode(0o644)
+		if fi.Mode().Perm()&0o111 != 0 {
+			mode = 0o755
+		}
+		if err := installFile(realSrc, filepath.Join(stage, dstRel), mode); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+func runOpenSSLFIPSInstall(stage string) error {
+	opensslBin := filepath.Join(stage, "bin", "openssl")
+	fipsModule := filepath.Join(stage, "lib", "ossl-modules", "fips.so")
+	if _, err := os.Stat(opensslBin); err != nil {
+		return fmt.Errorf("openssl_fips_install: missing %s: %w", opensslBin, err)
+	}
+	if _, err := os.Stat(fipsModule); err != nil {
+		return fmt.Errorf("openssl_fips_install: missing %s: %w", fipsModule, err)
+	}
+	sslDir := filepath.Join(stage, "ssl")
+	if err := os.MkdirAll(sslDir, 0o755); err != nil {
+		return err
+	}
+	fipsModCnf := filepath.Join(sslDir, "fipsmodule.cnf")
+	cmd := exec.Command(opensslBin, "fipsinstall", "-module", fipsModule, "-out", fipsModCnf)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("openssl fipsinstall: %w", err)
+	}
+	data, err := os.ReadFile(fipsModCnf)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", fipsModCnf, err)
+	}
+	if !bytes.Contains(data, []byte("module-mac =")) {
+		return fmt.Errorf("openssl fipsinstall output %s missing module-mac", fipsModCnf)
+	}
+	conf := append([]byte(opensslFIPSConfHeader), data...)
+	return os.WriteFile(filepath.Join(sslDir, "openssl-fips.cnf"), conf, 0o644)
 }
 
 func createBinSymlinks(stage string, links map[string]string) error {

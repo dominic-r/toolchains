@@ -1,0 +1,196 @@
+"""Reusable static C library prefixes built from pinned upstream sources (targets/deps.json).
+
+Compiled with Bazel's hermetic glibc 2.41 C toolchain and -fPIC so both native executables
+(pgbouncer, git, git-remote-https) and CPython loadable extensions (_ssl, _hashlib, zlib)
+link statically with zero host non-glibc runtime shared library dependencies.
+"""
+
+load("//bazel:archive.bzl", "platform_tree", "tip_smoke")
+load("//bazel:autotools.bzl", "configure_make_toolchain_build")
+
+package(default_visibility = ["//targets:__subpackages__"])
+
+configure_make_toolchain_build(
+    name = "zlib_static",
+    srcs = "@zlib_src//:srcs",
+    configure_flags = ["--static"],
+    env = {"CFLAGS": "-O2 -fPIC"},
+    mnemonic = "ZlibStaticBuild",
+    out_dir = "zlib",
+    root_file = "@zlib_src//:LICENSE",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+    use_toolchain_cc = True,
+)
+
+configure_make_toolchain_build(
+    name = "openssl_static",
+    srcs = "@openssl_src//:srcs",
+    configure_cmd = ["./Configure"],
+    configure_flags = [
+        "linux-x86_64",
+        "enable-fips",
+        "no-shared",
+        "no-tests",
+        "no-docs",
+        "-fPIC",
+        "--libdir=lib",
+        "--openssldir=/etc/ssl",
+    ],
+    install_bins = {
+        "providers/fips.so": "lib/ossl-modules/fips.so",
+    },
+    install_targets = ["install_sw"],
+    make_targets = ["build_sw"],
+    mnemonic = "OpenSSLStaticBuild",
+    openssl_fips_install = True,
+    out_dir = "openssl",
+    root_file = "@openssl_src//:LICENSE.txt",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+    use_toolchain_cc = True,
+)
+
+platform_tree(
+    name = "openssl_fips_tree",
+    src = ":openssl_static",
+    platform = "//platforms:linux_amd64",
+    tags = ["manual"],
+)
+
+tip_smoke(
+    name = "openssl_fips_smoke",
+    archive = ":openssl_fips_tree",
+    checks = [
+        {"file": "lib/ossl-modules/fips.so"},
+        {"file": "ssl/fipsmodule.cnf"},
+        {"file": "ssl/openssl-fips.cnf"},
+        {
+            "contains": "OpenSSL FIPS Provider",
+            "env": {
+                "OPENSSL_CONF": "{TREE}/ssl/openssl-fips.cnf",
+                "OPENSSL_MODULES": "{TREE}/lib/ossl-modules",
+            },
+            "run": ["bin/openssl", "list", "-providers"],
+        },
+        {
+            "contains": "SHA2-256",
+            "env": {
+                "OPENSSL_CONF": "{TREE}/ssl/openssl-fips.cnf",
+                "OPENSSL_MODULES": "{TREE}/lib/ossl-modules",
+            },
+            "run": ["bin/openssl", "dgst", "-sha256"],
+            "stdin": "fips-140-3\n",
+        },
+        {
+            "env": {
+                "OPENSSL_CONF": "{TREE}/ssl/openssl-fips.cnf",
+                "OPENSSL_MODULES": "{TREE}/lib/ossl-modules",
+            },
+            "expect_failure": True,
+            "run": ["bin/openssl", "dgst", "-md5"],
+            "stdin": "fips-140-3\n",
+        },
+    ],
+)
+
+configure_make_toolchain_build(
+    name = "expat_static",
+    srcs = "@expat_src//:srcs",
+    configure_flags = [
+        "--disable-maintainer-mode",
+        "--disable-shared",
+        "--enable-static",
+        "--with-pic",
+        "--without-docbook",
+        "--without-examples",
+        "--without-tests",
+        "--without-xmlwf",
+    ],
+    env = {"CFLAGS": "-O2 -fPIC"},
+    mnemonic = "ExpatStaticBuild",
+    out_dir = "expat",
+    root_file = "@expat_src//:COPYING",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+    use_toolchain_cc = True,
+)
+
+configure_make_toolchain_build(
+    name = "curl_static",
+    srcs = "@curl_src//:srcs",
+    configure_flags = [
+        "--disable-maintainer-mode",
+        "--disable-shared",
+        "--enable-static",
+        "--with-pic",
+        "--with-openssl={DEP:openssl}",
+        "--with-zlib={DEP:zlib}",
+        "--with-ca-fallback",
+        "--without-libpsl",
+        "--without-zstd",
+        "--without-brotli",
+        "--without-nghttp2",
+        "--without-libidn2",
+        "--without-librtmp",
+        "--without-libssh2",
+        "--without-libssh",
+        "--without-gssapi",
+        "--disable-ldap",
+        "--disable-ldaps",
+        "--disable-rtsp",
+        "--disable-dict",
+        "--disable-telnet",
+        "--disable-tftp",
+        "--disable-pop3",
+        "--disable-imap",
+        "--disable-smb",
+        "--disable-smtp",
+        "--disable-gopher",
+        "--disable-mqtt",
+        "--disable-manual",
+        "--disable-docs",
+    ],
+    dep_dirs = [
+        ":openssl_static",
+        ":zlib_static",
+    ],
+    env = {"CFLAGS": "-O2 -fPIC"},
+    mnemonic = "CurlStaticBuild",
+    out_dir = "curl",
+    root_file = "@curl_src//:COPYING",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+    use_toolchain_cc = True,
+)
+
+configure_make_toolchain_build(
+    name = "libevent_static",
+    srcs = "@libevent_src//:srcs",
+    configure_flags = [
+        "--disable-shared",
+        "--enable-static",
+        "--with-pic",
+        "--disable-samples",
+        "--disable-libevent-regress",
+        "--disable-doxygen-html",
+    ],
+    dep_dirs = [":openssl_static"],
+    env = {"CFLAGS": "-O2 -fPIC"},
+    mnemonic = "LibeventStaticBuild",
+    out_dir = "libevent",
+    root_file = "@libevent_src//:LICENSE",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+    use_toolchain_cc = True,
+)

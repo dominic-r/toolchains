@@ -18,13 +18,19 @@ import (
 type nativeSpec struct {
 	Mode string `json:"mode"`
 
+	// Shared environment controls.
+	UseToolchainCC bool              `json:"use_toolchain_cc,omitempty"`
+	Env            map[string]string `json:"env,omitempty"`
+
 	// Make driver fields.
-	PrefixVar        string            `json:"prefix_var,omitempty"`
-	MakeVars         map[string]string `json:"make_vars,omitempty"`
-	MakeTargets      []string          `json:"make_targets,omitempty"`
-	Rpaths           []string          `json:"rpaths,omitempty"`
-	EnableRustVar    string            `json:"enable_rust_var,omitempty"`
-	BundleSharedLibs []string          `json:"bundle_shared_libs,omitempty"`
+	PrefixVar     string            `json:"prefix_var,omitempty"`
+	MakeVars      map[string]string `json:"make_vars,omitempty"`
+	MakeTargets   []string          `json:"make_targets,omitempty"`
+	Rpaths        []string          `json:"rpaths,omitempty"`
+	EnableRustVar string            `json:"enable_rust_var,omitempty"`
+
+	// Meson + Ninja driver fields.
+	MesonOptions map[string]string `json:"meson_options,omitempty"`
 
 	// CMake + Ninja driver fields.
 	SourceSubdir             string            `json:"source_subdir,omitempty"`
@@ -52,6 +58,8 @@ type nativeSpec struct {
 	MakeJobsVar          string            `json:"make_jobs_var,omitempty"`
 	InstallTargets       []string          `json:"install_targets,omitempty"`
 	InstallBins          map[string]string `json:"install_bins,omitempty"`
+	StageDepFiles        map[string]string `json:"stage_dep_files,omitempty"`
+	OpenSSLFIPSInstall   bool              `json:"openssl_fips_install,omitempty"`
 	OutputSubdir         string            `json:"output_subdir,omitempty"`
 	BinSymlinks          map[string]string `json:"bin_symlinks,omitempty"`
 	RewriteShebangPrefix string            `json:"rewrite_shebang_prefix,omitempty"`
@@ -79,14 +87,26 @@ type nativeSpec struct {
 }
 
 type nativeEnv struct {
-	src, out, extraOut        string
-	cmake, ninja, cc, cxx, ar string
-	release, rev, upstreamSHA string
-	hostTool, depDir, bootJDK string
-	rustRoot, cacheDir        string
-	work, stage, stageExtra   string
-	jobs                      string
-	env, ccacheFlags          []string
+	src, out, extraOut               string
+	cmake, ninja, meson, cc, cxx, ar string
+	release, rev, upstreamSHA        string
+	hostTool, bootJDK                string
+	depDirs                          []string
+	rustRoot, cacheDir               string
+	work, stage, stageExtra          string
+	jobs                             string
+	env, ccacheFlags                 []string
+}
+
+type multiStringFlag []string
+
+func (m *multiStringFlag) String() string { return strings.Join(*m, ",") }
+
+func (m *multiStringFlag) Set(v string) error {
+	if v != "" {
+		*m = append(*m, v)
+	}
+	return nil
 }
 
 func runNativeBuild(args []string) int {
@@ -97,6 +117,7 @@ func runNativeBuild(args []string) int {
 	extraOut := fl.String("extra-out", "", "optional secondary output directory")
 	cmakeBin := fl.String("cmake", "", "cmake executable path")
 	ninjaBin := fl.String("ninja", "", "ninja executable path")
+	mesonPy := fl.String("meson", "", "optional meson.py entry point path")
 	ccBin := fl.String("cc", "", "C compiler executable path")
 	cxxBin := fl.String("cxx", "", "C++ compiler executable path")
 	arBin := fl.String("ar", "", "archiver executable path")
@@ -104,7 +125,8 @@ func runNativeBuild(args []string) int {
 	rev := fl.String("rev", "", "monorepo revision stamp")
 	upstreamSHA := fl.String("upstream-sha", "", "optional 40-char upstream commit SHA")
 	hostTool := fl.String("host-tool", "", "optional host tool directory")
-	depDir := fl.String("dep-dir", "", "optional dependency prefix directory")
+	var depDirs multiStringFlag
+	fl.Var(&depDirs, "dep-dir", "optional dependency prefix directory (repeatable)")
 	bootJDK := fl.String("boot-jdk", "", "optional bootstrap JDK directory")
 	rustRoot := fl.String("rust-root", "", "optional self-hosted Rust sysroot")
 	cacheDir := fl.String("cache-dir", "", "optional native cache directory")
@@ -120,8 +142,8 @@ func runNativeBuild(args []string) int {
 		return 1
 	}
 	nc, err := newNativeEnv(
-		*src, *out, *extraOut, *cmakeBin, *ninjaBin, *ccBin, *cxxBin, *arBin,
-		*release, *rev, *upstreamSHA, *hostTool, *depDir, *bootJDK, *rustRoot, *cacheDir,
+		*src, *out, *extraOut, *cmakeBin, *ninjaBin, *mesonPy, *ccBin, *cxxBin, *arBin,
+		*release, *rev, *upstreamSHA, *hostTool, depDirs, *bootJDK, *rustRoot, *cacheDir,
 	)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "tip native-build:", err)
@@ -153,8 +175,8 @@ func readNativeSpec(path string) (*nativeSpec, error) {
 }
 
 func newNativeEnv(
-	src, out, extraOut, cmakeBin, ninjaBin, ccBin, cxxBin, arBin,
-	release, rev, upstreamSHA, hostTool, depDir, bootJDK, rustRoot, cacheDir string,
+	src, out, extraOut, cmakeBin, ninjaBin, mesonPy, ccBin, cxxBin, arBin,
+	release, rev, upstreamSHA, hostTool string, depDirs []string, bootJDK, rustRoot, cacheDir string,
 ) (*nativeEnv, error) {
 	absOpt := func(p string) (string, error) {
 		if p == "" {
@@ -179,12 +201,21 @@ func newNativeEnv(
 		raw string
 	}{
 		{&nc.src, src}, {&nc.out, out}, {&nc.extraOut, extraOut},
-		{&nc.cxx, cxxBin}, {&nc.ar, arBin}, {&nc.hostTool, hostTool},
-		{&nc.depDir, depDir}, {&nc.bootJDK, bootJDK}, {&nc.rustRoot, rustRoot},
+		{&nc.meson, mesonPy}, {&nc.cxx, cxxBin}, {&nc.ar, arBin}, {&nc.hostTool, hostTool},
+		{&nc.bootJDK, bootJDK}, {&nc.rustRoot, rustRoot},
 		{&nc.cacheDir, cacheDir},
 	} {
 		if *pair.dst, err = absOpt(pair.raw); err != nil {
 			return nil, err
+		}
+	}
+	for _, d := range depDirs {
+		abs, aerr := absOpt(d)
+		if aerr != nil {
+			return nil, aerr
+		}
+		if abs != "" {
+			nc.depDirs = append(nc.depDirs, abs)
 		}
 	}
 	if nc.work, err = os.MkdirTemp("", "d5-native-"); err != nil {
@@ -314,6 +345,8 @@ func (nc *nativeEnv) execute(spec *nativeSpec) error {
 		return nc.runMake(spec)
 	case "cmake":
 		return nc.runCMake(spec)
+	case "meson":
+		return nc.runMeson(spec)
 	case "configure_make":
 		return nc.runConfigureMake(spec)
 	case "bootstrap_toml":
@@ -323,6 +356,98 @@ func (nc *nativeEnv) execute(spec *nativeSpec) error {
 	default:
 		return fmt.Errorf("unsupported native build mode %q", spec.Mode)
 	}
+}
+
+func (nc *nativeEnv) depTokens() (map[string]string, error) {
+	tokens := make(map[string]string, len(nc.depDirs))
+	for _, d := range nc.depDirs {
+		key := "{DEP:" + filepath.Base(d) + "}"
+		if prev, dup := tokens[key]; dup {
+			return nil, fmt.Errorf("duplicate dep_dirs basename %q (%s and %s)", filepath.Base(d), prev, d)
+		}
+		tokens[key] = d
+	}
+	return tokens, nil
+}
+
+func (nc *nativeEnv) applyBuildEnv(spec *nativeSpec, tokens map[string]string, includeDepFlags bool) error {
+	env := append([]string(nil), nc.env...)
+	if includeDepFlags && len(nc.depDirs) > 0 {
+		var cppFlags, ldFlags, pkgConfig []string
+		for _, d := range nc.depDirs {
+			if fi, err := os.Stat(filepath.Join(d, "bin")); err == nil && fi.IsDir() {
+				env = prependPath(env, filepath.Join(d, "bin"))
+			}
+			if fi, err := os.Stat(filepath.Join(d, "include")); err == nil && fi.IsDir() {
+				cppFlags = append(cppFlags, "-I"+filepath.Join(d, "include"))
+			}
+			for _, sub := range []string{"lib", "lib64"} {
+				libDir := filepath.Join(d, sub)
+				if fi, err := os.Stat(libDir); err == nil && fi.IsDir() {
+					ldFlags = append(ldFlags, "-L"+libDir)
+				}
+				pcDir := filepath.Join(libDir, "pkgconfig")
+				if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
+					pkgConfig = append(pkgConfig, pcDir)
+				}
+			}
+		}
+		if len(cppFlags) > 0 {
+			env = prependEnvSpace(env, "CPPFLAGS", strings.Join(cppFlags, " "))
+		}
+		if len(ldFlags) > 0 {
+			env = prependEnvSpace(env, "LDFLAGS", strings.Join(ldFlags, " "))
+		}
+		if len(pkgConfig) > 0 {
+			env = prependEnvList(env, "PKG_CONFIG_PATH", pkgConfig)
+		}
+	}
+	if spec.UseToolchainCC {
+		env = withEnvOverride(env, "CC", nc.cc)
+		env = withEnvOverride(env, "CXX", nc.cxx)
+		env = withEnvOverride(env, "AR", nc.ar)
+		ranlib := filepath.Join(filepath.Dir(nc.ar), "ranlib")
+		if fi, err := os.Stat(ranlib); err == nil && !fi.IsDir() {
+			env = withEnvOverride(env, "RANLIB", ranlib)
+		}
+	}
+	for _, k := range sortedKeys(spec.Env) {
+		if !identRe.MatchString(k) {
+			return fmt.Errorf("invalid env key %q", k)
+		}
+		val, err := expandTokens(spec.Env[k], tokens)
+		if err != nil {
+			return fmt.Errorf("env[%s]: %w", k, err)
+		}
+		env = withEnvOverride(env, k, val)
+	}
+	nc.env = env
+	return nil
+}
+
+func envLookup(env []string, key string) string {
+	prefix := key + "="
+	for i := len(env) - 1; i >= 0; i-- {
+		if strings.HasPrefix(env[i], prefix) {
+			return env[i][len(prefix):]
+		}
+	}
+	return ""
+}
+
+func prependEnvSpace(env []string, key, prefix string) []string {
+	if cur := strings.TrimSpace(envLookup(env, key)); cur != "" {
+		return withEnvOverride(env, key, prefix+" "+cur)
+	}
+	return withEnvOverride(env, key, prefix)
+}
+
+func prependEnvList(env []string, key string, items []string) []string {
+	val := strings.Join(items, string(os.PathListSeparator))
+	if cur := envLookup(env, key); cur != "" {
+		val += string(os.PathListSeparator) + cur
+	}
+	return withEnvOverride(env, key, val)
 }
 
 func (nc *nativeEnv) runCmd(dir string, extraEnv []string, name string, args ...string) error {

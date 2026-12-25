@@ -28,6 +28,7 @@ def native_common_attrs(
         include_dep = False,
         include_host_tool = False,
         include_extra_out = False,
+        include_meson = False,
         include_network = False):
     """Returns standard typed attributes shared by declarative native toolchain build rules."""
     attrs = {
@@ -43,6 +44,7 @@ def native_common_attrs(
         attrs["host_tool"] = attr.label(cfg = "exec")
     if include_dep:
         attrs["dep_dir"] = attr.label()
+        attrs["dep_dirs"] = attr.label_list()
     if include_jdk:
         attrs["boot_jdk_root"] = attr.label(allow_single_file = True, cfg = "exec")
         attrs["boot_jdk_files"] = attr.label(cfg = "exec")
@@ -56,6 +58,9 @@ def native_common_attrs(
             default = "@tip_rust//:tree",
             cfg = "exec",
         )
+    if include_meson:
+        attrs["_meson_py"] = attr.label(default = "@meson_src//:meson.py", allow_single_file = True, cfg = "exec")
+        attrs["_meson_srcs"] = attr.label(default = "@meson_src//:srcs", cfg = "exec")
     if include_network:
         attrs["requires_network"] = attr.bool(default = False)
     return attrs
@@ -120,9 +125,14 @@ def run_native_spec(ctx, spec, use_rust = False, upstream_sha = ""):
         depset([spec_file, ctx.file.root_file]),
         ctx.attr.srcs[DefaultInfo].files,
     ]
+    dep_targets = []
     dep_dir = getattr(ctx.attr, "dep_dir", None)
     if dep_dir != None:
-        input_sets.append(dep_dir[DefaultInfo].files)
+        dep_targets.append(dep_dir)
+    for d in getattr(ctx.attr, "dep_dirs", []):
+        dep_targets.append(d)
+    for d in dep_targets:
+        input_sets.append(d[DefaultInfo].files)
 
     tool_sets = [cc_toolchain.all_files]
     for t in tool_targets(cmake_tc.data) + tool_targets(ninja_tc.data):
@@ -136,6 +146,12 @@ def run_native_spec(ctx, spec, use_rust = False, upstream_sha = ""):
         tool_sets.append(depset([boot_jdk_root]))
     if boot_jdk_files != None:
         tool_sets.append(boot_jdk_files[DefaultInfo].files)
+    meson_py = getattr(ctx.file, "_meson_py", None)
+    meson_srcs = getattr(ctx.attr, "_meson_srcs", None)
+    if meson_py != None:
+        tool_sets.append(depset([meson_py]))
+    if meson_srcs != None:
+        tool_sets.append(meson_srcs[DefaultInfo].files)
     rust_bin = getattr(ctx.file, "_rust_bin", None)
     rust_root = ""
     if use_rust and rust_bin != None:
@@ -163,11 +179,15 @@ def run_native_spec(ctx, spec, use_rust = False, upstream_sha = ""):
     host_tool_path = _single_dir_path(host_tool)
     if host_tool_path:
         args.append("--host-tool=" + host_tool_path)
-    dep_dir_path = _single_dir_path(dep_dir)
-    if dep_dir_path:
+    for d in dep_targets:
+        dep_dir_path = _single_dir_path(d)
+        if not dep_dir_path:
+            fail("dep_dir/dep_dirs entry %s must produce a single directory" % d.label)
         args.append("--dep-dir=" + dep_dir_path)
     if boot_jdk_root != None:
         args.append("--boot-jdk=" + boot_jdk_root.dirname)
+    if meson_py != None:
+        args.append("--meson=" + meson_py.path)
     if rust_root:
         args.append("--rust-root=" + rust_root)
     if TIP_NATIVE_CACHE:

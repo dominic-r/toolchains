@@ -52,6 +52,9 @@ func TestExpandTokensAndPathValidation(t *testing.T) {
 	if _, err := expandTokens("-s {PRECOMPILE_OBJ}", map[string]string{"{PRECOMPILE_OBJ}": ""}); err == nil {
 		t.Error("expandTokens should fail on empty token value")
 	}
+	if _, err := expandTokens("--with-openssl={DEP:openssl}", map[string]string{"{DEP:zlib}": "/tmp/zlib"}); err == nil {
+		t.Error("expandTokens should fail on unresolved {DEP:...} token")
+	}
 	for _, bad := range []string{"", ".", "..", "/etc/passwd", "../escape", "a/../b"} {
 		if err := validateRelPath("test", bad); err == nil {
 			t.Errorf("validateRelPath(%q) succeeded, want error", bad)
@@ -183,5 +186,85 @@ func TestRenderBootstrapTomlAndSpecValidation(t *testing.T) {
 	}
 	if _, err := readNativeSpec(badPath); err == nil || !strings.Contains(err.Error(), "unknown field") {
 		t.Errorf("readNativeSpec unknown field err = %v", err)
+	}
+}
+
+func TestDepTokensAndBuildEnv(t *testing.T) {
+	root := t.TempDir()
+	ssl := filepath.Join(root, "openssl")
+	zlib := filepath.Join(root, "zlib")
+	for _, dir := range []string{
+		filepath.Join(ssl, "bin"),
+		filepath.Join(ssl, "include"),
+		filepath.Join(ssl, "lib", "pkgconfig"),
+		filepath.Join(zlib, "include"),
+		filepath.Join(zlib, "lib", "pkgconfig"),
+	} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nc := &nativeEnv{
+		cc:      "/tc/cc",
+		cxx:     "/tc/cxx",
+		ar:      "/tc/ar",
+		depDirs: []string{ssl, zlib},
+		env:     []string{"PATH=/usr/bin", "CPPFLAGS=-DEXISTING=1"},
+	}
+	tokens, err := nc.depTokens()
+	if err != nil {
+		t.Fatalf("depTokens: %v", err)
+	}
+	if tokens["{DEP:openssl}"] != ssl || tokens["{DEP:zlib}"] != zlib {
+		t.Fatalf("unexpected depTokens: %v", tokens)
+	}
+	spec := &nativeSpec{
+		UseToolchainCC: true,
+		Env:            map[string]string{"CFLAGS": "-O2 -fPIC", "SSL_PREFIX": "{DEP:openssl}"},
+	}
+	if err := nc.applyBuildEnv(spec, tokens, true); err != nil {
+		t.Fatalf("applyBuildEnv: %v", err)
+	}
+	if got := envLookup(nc.env, "CC"); got != "/tc/cc" {
+		t.Errorf("CC = %q, want /tc/cc", got)
+	}
+	if got := envLookup(nc.env, "CFLAGS"); got != "-O2 -fPIC" {
+		t.Errorf("CFLAGS = %q", got)
+	}
+	if got := envLookup(nc.env, "SSL_PREFIX"); got != ssl {
+		t.Errorf("SSL_PREFIX = %q, want %q", got, ssl)
+	}
+	if got := envLookup(nc.env, "CPPFLAGS"); !strings.HasPrefix(got, "-I"+filepath.Join(ssl, "include")+" -I"+filepath.Join(zlib, "include")) {
+		t.Errorf("CPPFLAGS = %q", got)
+	}
+	if got := envLookup(nc.env, "LDFLAGS"); got != "-L"+filepath.Join(ssl, "lib")+" -L"+filepath.Join(zlib, "lib") {
+		t.Errorf("LDFLAGS = %q", got)
+	}
+	if got := envLookup(nc.env, "PKG_CONFIG_PATH"); got != filepath.Join(ssl, "lib", "pkgconfig")+string(os.PathListSeparator)+filepath.Join(zlib, "lib", "pkgconfig") {
+		t.Errorf("PKG_CONFIG_PATH = %q", got)
+	}
+
+	dup := &nativeEnv{depDirs: []string{filepath.Join(root, "a", "zlib"), filepath.Join(root, "b", "zlib")}}
+	if _, err := dup.depTokens(); err == nil || !strings.Contains(err.Error(), "duplicate") {
+		t.Errorf("duplicate depDirs err = %v, want duplicate error", err)
+	}
+}
+
+func TestRelocatePkgConfigFiles(t *testing.T) {
+	stage := t.TempDir()
+	pcPath := filepath.Join(stage, "lib", "pkgconfig", "openssl.pc")
+	writeFiles(t, stage, map[string]string{
+		"lib/pkgconfig/openssl.pc": "prefix=" + stage + "\nlibdir=" + stage + "/lib\nLibs: -L${libdir} -lssl -lcrypto\n",
+	})
+	if err := relocatePkgConfigFiles(stage); err != nil {
+		t.Fatalf("relocatePkgConfigFiles: %v", err)
+	}
+	got, err := os.ReadFile(pcPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "prefix=${pcfiledir}/../..\nlibdir=${pcfiledir}/../../lib\nLibs: -L${libdir} -lssl -lcrypto\n"
+	if string(got) != want {
+		t.Errorf("openssl.pc = %q, want %q", got, want)
 	}
 }

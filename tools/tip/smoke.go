@@ -24,14 +24,17 @@ var smokeTestExtraEnv []string
 
 // smokeCheck is one entry of a tip smoke spec. Paths are relative to the unpacked tree.
 type smokeCheck struct {
-	File       string   `json:"file,omitempty"`
-	Run        []string `json:"run,omitempty"`
-	Stdout     *string  `json:"stdout,omitempty"`
-	StdoutFile string   `json:"stdout_file,omitempty"`
-	Contains   string   `json:"contains,omitempty"`
-	Wasm       string   `json:"wasm,omitempty"`
-	Exports    []string `json:"exports,omitempty"`
-	Imports    []string `json:"imports,omitempty"`
+	File          string            `json:"file,omitempty"`
+	Run           []string          `json:"run,omitempty"`
+	Env           map[string]string `json:"env,omitempty"`
+	Stdin         string            `json:"stdin,omitempty"`
+	ExpectFailure bool              `json:"expect_failure,omitempty"`
+	Stdout        *string           `json:"stdout,omitempty"`
+	StdoutFile    string            `json:"stdout_file,omitempty"`
+	Contains      string            `json:"contains,omitempty"`
+	Wasm          string            `json:"wasm,omitempty"`
+	Exports       []string          `json:"exports,omitempty"`
+	Imports       []string          `json:"imports,omitempty"`
 }
 
 func runSmoke(args []string) int {
@@ -66,8 +69,14 @@ func smoke(archive, specFile string) ([]string, error) {
 	if err := os.MkdirAll(tree, 0o755); err != nil {
 		return nil, err
 	}
-	if err := unpack(archive, tree); err != nil {
-		return nil, fmt.Errorf("unpack %s: %w", archive, err)
+	if fi, err := os.Stat(archive); err == nil && fi.IsDir() {
+		if err := copyTree(archive, tree); err != nil {
+			return nil, fmt.Errorf("stage %s: %w", archive, err)
+		}
+	} else {
+		if err := unpack(archive, tree); err != nil {
+			return nil, fmt.Errorf("unpack %s: %w", archive, err)
+		}
 	}
 
 	var problems []string
@@ -110,8 +119,9 @@ func (c smokeCheck) validate() error {
 		}
 	}
 	wasm := len(c.Exports) > 0 || len(c.Imports) > 0
+	runOpts := len(c.Env) > 0 || c.Stdin != "" || c.ExpectFailure
 	switch {
-	case c.Wasm != "" && (c.File != "" || len(c.Run) > 0 || expects > 0):
+	case c.Wasm != "" && (c.File != "" || len(c.Run) > 0 || expects > 0 || runOpts):
 		return errors.New(`"wasm" takes only "exports" and "imports"`)
 	case c.Wasm != "" && !wasm:
 		return errors.New(`"wasm" takes "exports", "imports" or both`)
@@ -119,13 +129,15 @@ func (c smokeCheck) validate() error {
 		return nil
 	case wasm:
 		return errors.New(`"exports" and "imports" need "wasm"`)
-	case c.File != "" && (len(c.Run) > 0 || expects > 0):
+	case c.File != "" && (len(c.Run) > 0 || expects > 0 || runOpts):
 		return errors.New(`"file" takes no "run", "stdout", "stdout_file" or "contains"`)
 	case c.File != "":
 		return nil
 	case len(c.Run) == 0:
 		return errors.New(`set "file", "run" or "wasm"`)
-	case expects != 1:
+	case c.ExpectFailure && expects > 1:
+		return errors.New(`"expect_failure" takes at most one of "stdout", "stdout_file" or "contains"`)
+	case !c.ExpectFailure && expects != 1:
 		return errors.New(`"run" takes exactly one of "stdout", "stdout_file" or "contains"`)
 	}
 	return nil
@@ -165,18 +177,38 @@ func (c smokeCheck) run(tree, work string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), smokeRunTimeout)
 	defer cancel()
+	absTree, err := filepath.Abs(tree)
+	if err != nil {
+		return err
+	}
 	cmd := exec.CommandContext(ctx, binPath, c.Run[1:]...)
 	cmd.Dir = tree
-	cmd.Env = append([]string{
+	env := append([]string{
 		"PATH=/usr/local/bin:/usr/bin:/bin",
 		"HOME=" + homeDir,
 		"TMPDIR=" + tmpDir,
 	}, smokeTestExtraEnv...)
+	for _, k := range sortedKeys(c.Env) {
+		env = withEnvOverride(env, k, strings.ReplaceAll(c.Env[k], "{TREE}", absTree))
+	}
+	cmd.Env = env
+	if c.Stdin != "" {
+		cmd.Stdin = strings.NewReader(c.Stdin)
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	err = cmd.Run()
 	both := stdout.String() + stderr.String()
+	if c.ExpectFailure {
+		if err == nil {
+			return fmt.Errorf("command succeeded unexpectedly; output:\n%s", both)
+		}
+		if c.Contains != "" && !strings.Contains(both, c.Contains) {
+			return fmt.Errorf("failure output does not contain %q; output:\n%s", c.Contains, both)
+		}
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("%v; output:\n%s", err, both)
 	}

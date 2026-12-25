@@ -154,6 +154,18 @@ def tip_smoke(name, checks, archive = None):
         tags = ["manual"],
     )
 
+def _platform_tree_impl(ctx):
+    return [DefaultInfo(files = ctx.attr.src[0][DefaultInfo].files)]
+
+platform_tree = rule(
+    implementation = _platform_tree_impl,
+    doc = "Re-exports a build output directory transitioned to a target platform.",
+    attrs = {
+        "src": attr.label(mandatory = True, cfg = _platform_transition),
+        "platform": attr.label(mandatory = True),
+    },
+)
+
 def _cc_public_headers_impl(ctx):
     return [DefaultInfo(files = depset([
         f

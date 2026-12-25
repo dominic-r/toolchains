@@ -12,6 +12,7 @@ _SRCS = [
     "native_extra.go",
     "native_fs.go",
     "native_make.go",
+    "native_meson.go",
     "native_stage.go",
     "sign.go",
     "sign_http.go",

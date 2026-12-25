@@ -217,7 +217,11 @@ func copyFile(src, dst string, perm fs.FileMode) error {
 	if !fi.Mode().IsRegular() {
 		return fmt.Errorf("refusing to copy non-regular file %s", src)
 	}
-	return copyFileFrom(in, dst, perm)
+	if err := copyFileFrom(in, dst, perm); err != nil {
+		return err
+	}
+	mt := fi.ModTime()
+	return os.Chtimes(dst, mt, mt)
 }
 
 func copyFileFrom(in io.Reader, dst string, perm fs.FileMode) error {

@@ -25,7 +25,10 @@ func TestMain(m *testing.M) {
 				os.Exit(1)
 			}
 			_, _ = os.Stdout.Write(data)
+		case "env":
+			fmt.Println(os.Getenv(os.Args[2]))
 		case "fail":
+			fmt.Fprintln(os.Stderr, "rejected")
 			os.Exit(3)
 		}
 		os.Exit(0)
@@ -112,6 +115,8 @@ func TestSmoke(t *testing.T) {
 			{"run": ["bin/tool", "cat", "VERSION"], "stdout_file": "VERSION"},
 			{"run": ["bin/tool", "stderr", "tool v1.0 (built)"], "contains": "tool v1.0"},
 			{"run": ["bin/tool", "echo", "tool v1.0 (built)"], "contains": "tool v1.0"},
+			{"run": ["bin/tool", "env", "CONF"], "env": {"CONF": "{TREE}/VERSION"}, "contains": "/VERSION"},
+			{"run": ["bin/tool", "fail"], "expect_failure": true, "contains": "rejected"},
 			{"wasm": "x.wasm", "exports": ["malloc"], "imports": ["wasi_snapshot_preview1", "env"]}
 		]`, nil},
 		{"wasm interface", `[{"wasm": "x.wasm", "exports": ["malloc", "free"], "imports": ["wasi_snapshot_preview1"]}]`,

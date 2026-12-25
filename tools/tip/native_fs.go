@@ -174,6 +174,9 @@ func expandTokens(s string, tokens map[string]string) (string, error) {
 				return "", errors.New("unresolved token " + bad)
 			}
 		}
+		if idx := strings.Index(out, "{DEP:"); idx >= 0 {
+			return "", fmt.Errorf("unresolved dependency token in %q", out[idx:])
+		}
 	}
 	return out, nil
 }

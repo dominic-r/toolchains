@@ -25,9 +25,11 @@ func (nc *nativeEnv) runCMake(spec *nativeSpec) error {
 		cmakeSrc = filepath.Join(nc.src, spec.SourceSubdir)
 	}
 
-	tokens := map[string]string{
-		"{TIP_RELEASE}": nc.release,
+	tokens, err := nc.depTokens()
+	if err != nil {
+		return err
 	}
+	tokens["{TIP_RELEASE}"] = nc.release
 	if len(spec.PrecompileCObjCandidates) > 0 {
 		objPath, err := nc.precompileCObj(spec.PrecompileCIncludeDir, spec.PrecompileCObjCandidates)
 		if err != nil {
@@ -36,8 +38,8 @@ func (nc *nativeEnv) runCMake(spec *nativeSpec) error {
 		tokens["{PRECOMPILE_OBJ}"] = objPath
 	}
 
-	if nc.depDir != "" {
-		nc.env = prependPath(nc.env, filepath.Join(nc.depDir, "bin"))
+	for _, d := range nc.depDirs {
+		nc.env = prependPath(nc.env, filepath.Join(d, "bin"))
 	}
 
 	useStagingInstall := len(spec.StageInstallBins) > 0 || len(spec.StageInstallDirs) > 0
@@ -64,8 +66,8 @@ func (nc *nativeEnv) runCMake(spec *nativeSpec) error {
 	if useStagingInstall || useDirectInstall {
 		cmakeArgs = append(cmakeArgs, "-DCMAKE_INSTALL_PREFIX="+installPrefix)
 	}
-	if nc.depDir != "" {
-		cmakeArgs = append(cmakeArgs, "-DCMAKE_PREFIX_PATH="+nc.depDir)
+	if len(nc.depDirs) > 0 {
+		cmakeArgs = append(cmakeArgs, "-DCMAKE_PREFIX_PATH="+strings.Join(nc.depDirs, ";"))
 	}
 	for _, k := range sortedKeys(spec.CMakeDefines) {
 		if k == "" || strings.ContainsAny(k, "= \t\n") {
