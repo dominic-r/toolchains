@@ -182,3 +182,37 @@ func BenchmarkCheckLinking(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkCheckDir(b *testing.B) {
+	elfBytes, err := os.ReadFile("testdata/zig_exe/main")
+	if err != nil {
+		b.Fatal(err)
+	}
+	dir := b.TempDir()
+	binDir := filepath.Join(dir, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		b.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(binDir, "main"), elfBytes, 0o755); err != nil {
+		b.Fatal(err)
+	}
+	for i := range 10 {
+		sub := filepath.Join(dir, fmt.Sprintf("lib/mod%d", i))
+		if err := os.MkdirAll(sub, 0o755); err != nil {
+			b.Fatal(err)
+		}
+		for j := range 20 {
+			if err := os.WriteFile(filepath.Join(sub, fmt.Sprintf("f%d.txt", j)), []byte("hello world"), 0o644); err != nil {
+				b.Fatal(err)
+			}
+		}
+	}
+	r := rules{comment: zigClang, glibc: "2.41"}
+	b.ResetTimer()
+	b.ReportAllocs()
+	for b.Loop() {
+		if p, err := check(dir, r); err != nil || len(p) != 0 {
+			b.Fatalf("check = (%v, %v)", p, err)
+		}
+	}
+}

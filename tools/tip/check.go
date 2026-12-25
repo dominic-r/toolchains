@@ -71,10 +71,40 @@ type checker struct {
 	shipped  map[string]bool
 	problems []string
 	magicBuf [8]byte
+	roots    map[string]*os.Root
 }
 
 func (c *checker) fail(name, format string, args ...any) {
 	c.problems = append(c.problems, name+": "+fmt.Sprintf(format, args...))
+}
+
+const maxCachedRoots = 64
+
+func (c *checker) openRoot(dir string) (*os.Root, error) {
+	if r, ok := c.roots[dir]; ok {
+		return r, nil
+	}
+	if len(c.roots) >= maxCachedRoots {
+		c.closeRoots()
+	}
+	r, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	c.roots[dir] = r
+	return r, nil
+}
+
+func (c *checker) closeRoots() {
+	for k, r := range c.roots {
+		_ = r.Close()
+		delete(c.roots, k)
+	}
+}
+
+type checkedEntry struct {
+	name     string
+	realPath string
 }
 
 // check returns one line per rule that a file under dir breaks.
@@ -83,19 +113,20 @@ func check(dir string, r rules) ([]string, error) {
 }
 
 func checkWithShipped(dir, shippedRoot string, r rules) ([]string, error) {
-	c := &checker{rules: r, shipped: map[string]bool{}}
+	c := &checker{rules: r, shipped: map[string]bool{}, roots: map[string]*os.Root{}}
+	defer c.closeRoots()
 	if shippedRoot != "" {
-		if err := walk(shippedRoot, func(_ string, d fs.DirEntry) {
+		if err := walk(shippedRoot, func(_, _ string, d fs.DirEntry, _ bool) {
 			c.shipped[d.Name()] = true
 		}); err != nil {
 			return nil, err
 		}
 	}
-	var files []string
-	err := walk(dir, func(path string, d fs.DirEntry) {
+	var files []checkedEntry
+	err := walk(dir, func(rel, realPath string, d fs.DirEntry, isRegular bool) {
 		c.shipped[d.Name()] = true
-		if fi, err := os.Stat(path); err == nil && fi.Mode().IsRegular() {
-			files = append(files, path)
+		if isRegular {
+			files = append(files, checkedEntry{name: rel, realPath: realPath})
 		}
 	})
 	if err != nil {
@@ -103,11 +134,10 @@ func checkWithShipped(dir, shippedRoot string, r rules) ([]string, error) {
 	}
 
 	found := false
-	for _, path := range files {
-		name, _ := filepath.Rel(dir, path)
-		ok, err := c.checkFile(path, name)
+	for _, entry := range files {
+		ok, err := c.checkFile(entry.realPath, entry.name)
 		if err != nil {
-			c.fail(name, "%v", err)
+			c.fail(entry.name, "%v", err)
 		}
 		found = found || ok
 	}
@@ -137,7 +167,7 @@ func isForbiddenSymlinkTarget(realPath string) bool {
 // walk descends into symlinked directories staged by Bazel actions while
 // rejecting cycles, excessive depth, sensitive host paths, and escapes out of
 // any dereferenced directory root.
-func walk(dir string, fn func(path string, d fs.DirEntry)) error {
+func walk(dir string, fn func(rel, realPath string, d fs.DirEntry, isRegular bool)) error {
 	resolved, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return err
@@ -145,32 +175,48 @@ func walk(dir string, fn func(path string, d fs.DirEntry)) error {
 	if isForbiddenSymlinkTarget(resolved) {
 		return fmt.Errorf("walk root %s targets forbidden host path %s", dir, resolved)
 	}
-	return walkBounded(dir, "", map[string]bool{resolved: true}, 0, fn)
+	return walkBounded(resolved, "", "", map[string]bool{resolved: true}, 0, fn)
 }
 
-func walkBounded(dir, confinedRoot string, visited map[string]bool, depth int, fn func(path string, d fs.DirEntry)) error {
+func walkBounded(realDir, logicalPrefix, confinedRoot string, visited map[string]bool, depth int, fn func(rel, realPath string, d fs.DirEntry, isRegular bool)) error {
 	if depth > maxWalkDepth {
-		return fmt.Errorf("walk exceeded maximum symlink depth at %s", dir)
+		return fmt.Errorf("walk exceeded maximum symlink depth at %s", realDir)
 	}
-	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	return filepath.WalkDir(realDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
+		rel, rerr := filepath.Rel(realDir, path)
+		if rerr != nil {
+			return rerr
+		}
+		logical := rel
+		if logicalPrefix != "" {
+			logical = filepath.Join(logicalPrefix, rel)
+		}
+		if d.Type().IsRegular() {
+			fn(logical, path, d, true)
+			return nil
+		}
 		if d.Type()&fs.ModeSymlink != 0 {
-			realPath, rerr := filepath.EvalSymlinks(path)
-			if rerr != nil {
+			realPath, serr := filepath.EvalSymlinks(path)
+			if serr != nil {
 				return nil
 			}
 			if isForbiddenSymlinkTarget(realPath) {
 				return fmt.Errorf("symlink %s targets forbidden host path %s", path, realPath)
 			}
 			if confinedRoot != "" {
-				rel, relErr := filepath.Rel(confinedRoot, realPath)
-				if relErr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				cRel, relErr := filepath.Rel(confinedRoot, realPath)
+				if relErr != nil || cRel == ".." || strings.HasPrefix(cRel, ".."+string(filepath.Separator)) {
 					return fmt.Errorf("symlink %s escapes root %s", path, confinedRoot)
 				}
 			}
-			if fi, serr := os.Stat(realPath); serr == nil && fi.IsDir() {
+			fi, statErr := os.Stat(realPath)
+			if statErr != nil {
+				return nil
+			}
+			if fi.IsDir() {
 				if visited[realPath] {
 					return fmt.Errorf("symlink cycle detected at %s", path)
 				}
@@ -180,39 +226,29 @@ func walkBounded(dir, confinedRoot string, visited map[string]bool, depth int, f
 				if nextRoot == "" {
 					nextRoot = realPath
 				}
-				return walkBounded(path+string(filepath.Separator), nextRoot, visited, depth+1, fn)
+				return walkBounded(realPath, logical, nextRoot, visited, depth+1, fn)
 			}
+			fn(logical, realPath, d, fi.Mode().IsRegular())
+			return nil
 		}
-		fn(path, d)
+		fn(logical, path, d, false)
 		return nil
 	})
 }
 
-func (c *checker) checkFile(path, name string) (bool, error) {
-	realPath, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return false, err
-	}
+func (c *checker) checkFile(realPath, name string) (bool, error) {
 	if isForbiddenSymlinkTarget(realPath) {
 		return false, fmt.Errorf("refusing to read forbidden host path %s", realPath)
 	}
-	root, err := os.OpenRoot(filepath.Dir(realPath))
+	root, err := c.openRoot(filepath.Dir(realPath))
 	if err != nil {
 		return false, err
 	}
-	defer root.Close()
 	f, err := root.Open(filepath.Base(realPath))
 	if err != nil {
 		return false, err
 	}
 	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return false, err
-	}
-	if !fi.Mode().IsRegular() {
-		return false, nil
-	}
 
 	switch magic(f, &c.magicBuf) {
 	case "elf":
@@ -245,6 +281,10 @@ func (c *checker) checkFile(path, name string) (bool, error) {
 		c.checkMinos(name, minos)
 		return true, nil
 	case "ar":
+		fi, err := f.Stat()
+		if err != nil {
+			return false, err
+		}
 		return true, c.checkArchive(name, f, fi.Size())
 	case "wasm":
 		return true, nil
