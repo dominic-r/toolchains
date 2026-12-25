@@ -2,22 +2,40 @@
   "schema_version": 1,
   "base_url": "https://toolchains.d5static.ca",
   "signing_service": "https://signing.d5apis.ca",
-  "release": "r20261224.1",
-  "cl": "cl/175230",
-  "rev": "5ded4de32",
-  "built_at": "2026-12-25T03:55:58Z",
+  "release": "r20261225.1",
+  "cl": "cl/176157",
+  "rev": "3692a5e17",
+  "built_at": "2026-12-25T19:10:36Z",
   "toolchains": {
-    "bazelisk": {
-      "version": "bazelisk-trunk-d5.20261224.1",
-      "tag": "bazelisk-trunk-d5.20261224.1-gc79cd8f11",
-      "attestation_url": "https://toolchains.d5static.ca/bazelisk-trunk-d5.20261224.1-gc79cd8f11/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-bazelisk\u0026tag=bazelisk-trunk-d5.20261224.1-gc79cd8f11",
+    "age": {
+      "version": "age-v1.4.0-d5.20261225.1",
+      "tag": "age-v1.4.0-d5.20261225.1-g27282b6f4",
+      "attestation_url": "https://toolchains.d5static.ca/age-v1.4.0-d5.20261225.1-g27282b6f4/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-age\u0026tag=age-v1.4.0-d5.20261225.1-g27282b6f4",
       "artifacts": [
         {
-          "name": "bazelisk-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "age-v1.4.0-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "e31ac0d6b9ce867fba465c69f251637be7a050b54e85c91b64f6b67611f44a79",
-          "url": "https://toolchains.d5static.ca/bazelisk-trunk-d5.20261224.1-gc79cd8f11/bazelisk-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "8ab546c16b21108e215efada7c8f8f427f3784bf16bc67b810af91be1aec6ffa",
+          "url": "https://toolchains.d5static.ca/age-v1.4.0-d5.20261225.1-g27282b6f4/age-v1.4.0-d5.20261225.1.linux-amd64.tar.gz"
+        }
+      ],
+      "upstream": {
+        "repo": "FiloSottile/age",
+        "sha": "27282b6f4feedd127d810e21e119d1ca61fcbadb"
+      }
+    },
+    "bazelisk": {
+      "version": "bazelisk-trunk-d5.20261225.1",
+      "tag": "bazelisk-trunk-d5.20261225.1-gc79cd8f11",
+      "attestation_url": "https://toolchains.d5static.ca/bazelisk-trunk-d5.20261225.1-gc79cd8f11/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-bazelisk\u0026tag=bazelisk-trunk-d5.20261225.1-gc79cd8f11",
+      "artifacts": [
+        {
+          "name": "bazelisk-trunk-d5.20261225.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "0cdedc52bac6d560312a8bafce622daf90955eb5a8dc98c8306b343b71f87ace",
+          "url": "https://toolchains.d5static.ca/bazelisk-trunk-d5.20261225.1-gc79cd8f11/bazelisk-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -26,34 +44,52 @@
       }
     },
     "buf": {
-      "version": "buf-trunk-d5.20261224.1",
-      "tag": "buf-trunk-d5.20261224.1-g357966923",
-      "attestation_url": "https://toolchains.d5static.ca/buf-trunk-d5.20261224.1-g357966923/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-buf\u0026tag=buf-trunk-d5.20261224.1-g357966923",
+      "version": "buf-trunk-d5.20261225.1",
+      "tag": "buf-trunk-d5.20261225.1-g8abe68057",
+      "attestation_url": "https://toolchains.d5static.ca/buf-trunk-d5.20261225.1-g8abe68057/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-buf\u0026tag=buf-trunk-d5.20261225.1-g8abe68057",
       "artifacts": [
         {
-          "name": "buf-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "buf-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "f1cfa643604a618c59f201bd2ac2e5afa1949bf1d682d02f762b1eb79683a665",
-          "url": "https://toolchains.d5static.ca/buf-trunk-d5.20261224.1-g357966923/buf-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "3000b70b6b1903106da7903d6239076d93ffaa6cc002b991853665050d92de87",
+          "url": "https://toolchains.d5static.ca/buf-trunk-d5.20261225.1-g8abe68057/buf-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
         "repo": "bufbuild/buf",
-        "sha": "357966923b498369c3f45cd7e3e0c093f98a5118"
+        "sha": "8abe680570ae1288edb870f7c8b372c9ac2bce61"
+      }
+    },
+    "busybox": {
+      "version": "busybox-v1.36.1-d5.20261225.1",
+      "tag": "busybox-v1.36.1-d5.20261225.1-g1a64f6a20",
+      "attestation_url": "https://toolchains.d5static.ca/busybox-v1.36.1-d5.20261225.1-g1a64f6a20/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-busybox\u0026tag=busybox-v1.36.1-d5.20261225.1-g1a64f6a20",
+      "artifacts": [
+        {
+          "name": "busybox-v1.36.1-d5.20261225.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "152c2c66679e0518192a3c718758f87e21cc85ad79fadea8b04677b08af4f70a",
+          "url": "https://toolchains.d5static.ca/busybox-v1.36.1-d5.20261225.1-g1a64f6a20/busybox-v1.36.1-d5.20261225.1.linux-amd64.tar.gz"
+        }
+      ],
+      "upstream": {
+        "repo": "mirror/busybox",
+        "sha": "1a64f6a20aaf6ea4dbba68bbfa8cc1ab7e5c57c4"
       }
     },
     "caddy": {
-      "version": "caddy-trunk-d5.20261224.1",
-      "tag": "caddy-trunk-d5.20261224.1-g5d7ae8cad",
-      "attestation_url": "https://toolchains.d5static.ca/caddy-trunk-d5.20261224.1-g5d7ae8cad/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-caddy\u0026tag=caddy-trunk-d5.20261224.1-g5d7ae8cad",
+      "version": "caddy-trunk-d5.20261225.1",
+      "tag": "caddy-trunk-d5.20261225.1-g5d7ae8cad",
+      "attestation_url": "https://toolchains.d5static.ca/caddy-trunk-d5.20261225.1-g5d7ae8cad/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-caddy\u0026tag=caddy-trunk-d5.20261225.1-g5d7ae8cad",
       "artifacts": [
         {
-          "name": "caddy-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "caddy-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "21b452258944b68668cf3e408195437744e130e3fb0f4a4701cc978dddd3e5a2",
-          "url": "https://toolchains.d5static.ca/caddy-trunk-d5.20261224.1-g5d7ae8cad/caddy-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "e0016e47596314b86711d54ede7f952d8cc629e7c52177ff5c4dedc746f94078",
+          "url": "https://toolchains.d5static.ca/caddy-trunk-d5.20261225.1-g5d7ae8cad/caddy-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -62,16 +98,16 @@
       }
     },
     "copybara": {
-      "version": "copybara-trunk-d5.20261224.1",
-      "tag": "copybara-trunk-d5.20261224.1-g1915ee679",
-      "attestation_url": "https://toolchains.d5static.ca/copybara-trunk-d5.20261224.1-g1915ee679/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-copybara\u0026tag=copybara-trunk-d5.20261224.1-g1915ee679",
+      "version": "copybara-trunk-d5.20261225.1",
+      "tag": "copybara-trunk-d5.20261225.1-g1915ee679",
+      "attestation_url": "https://toolchains.d5static.ca/copybara-trunk-d5.20261225.1-g1915ee679/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-copybara\u0026tag=copybara-trunk-d5.20261225.1-g1915ee679",
       "artifacts": [
         {
-          "name": "copybara-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "copybara-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "7c7d378b3f0f14a96b31f1b3b7fa0b693a20f44ec45b2a138ca8344dc21e1446",
-          "url": "https://toolchains.d5static.ca/copybara-trunk-d5.20261224.1-g1915ee679/copybara-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "2eb7a840d6b9cd35ffd977b1bb0208bc5edb8fde46a6dca6603552469d265fb2",
+          "url": "https://toolchains.d5static.ca/copybara-trunk-d5.20261225.1-g1915ee679/copybara-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -80,16 +116,16 @@
       }
     },
     "esbuild": {
-      "version": "esbuild-trunk-d5.20261224.1",
-      "tag": "esbuild-trunk-d5.20261224.1-gf6058f836",
-      "attestation_url": "https://toolchains.d5static.ca/esbuild-trunk-d5.20261224.1-gf6058f836/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-esbuild\u0026tag=esbuild-trunk-d5.20261224.1-gf6058f836",
+      "version": "esbuild-trunk-d5.20261225.1",
+      "tag": "esbuild-trunk-d5.20261225.1-gf6058f836",
+      "attestation_url": "https://toolchains.d5static.ca/esbuild-trunk-d5.20261225.1-gf6058f836/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-esbuild\u0026tag=esbuild-trunk-d5.20261225.1-gf6058f836",
       "artifacts": [
         {
-          "name": "esbuild-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "esbuild-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "b1364c36eebe8d795c2a703a70b0b9a93201319c8ff7741f36c839a8728ec368",
-          "url": "https://toolchains.d5static.ca/esbuild-trunk-d5.20261224.1-gf6058f836/esbuild-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "e4256a8989b1b0cce1f09407845adcf340235784161a4b68c7c110b52356279d",
+          "url": "https://toolchains.d5static.ca/esbuild-trunk-d5.20261225.1-gf6058f836/esbuild-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -98,16 +134,16 @@
       }
     },
     "git": {
-      "version": "git-v2.98.0-d5.20261224.1",
-      "tag": "git-v2.98.0-d5.20261224.1-gdec13ab65",
-      "attestation_url": "https://toolchains.d5static.ca/git-v2.98.0-d5.20261224.1-gdec13ab65/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-git\u0026tag=git-v2.98.0-d5.20261224.1-gdec13ab65",
+      "version": "git-v2.98.0-d5.20261225.1",
+      "tag": "git-v2.98.0-d5.20261225.1-gdec13ab65",
+      "attestation_url": "https://toolchains.d5static.ca/git-v2.98.0-d5.20261225.1-gdec13ab65/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-git\u0026tag=git-v2.98.0-d5.20261225.1-gdec13ab65",
       "artifacts": [
         {
-          "name": "git-v2.98.0-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "git-v2.98.0-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "153fbba7a9e2f8fe4cdde473df38644a3749212bac2c888fec3eb8506a5d826a",
-          "url": "https://toolchains.d5static.ca/git-v2.98.0-d5.20261224.1-gdec13ab65/git-v2.98.0-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "072cc04662ce4b860e0c1b2182eef37fe0118d889e36906e1b346875778f6710",
+          "url": "https://toolchains.d5static.ca/git-v2.98.0-d5.20261225.1-gdec13ab65/git-v2.98.0-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -116,21 +152,21 @@
       }
     },
     "go": {
-      "version": "go1.28.99-d5.20261224.1",
-      "tag": "go1.28.99-d5.20261224.1-gd202d3e01",
-      "attestation_url": "https://toolchains.d5static.ca/go1.28.99-d5.20261224.1-gd202d3e01/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-go\u0026tag=go1.28.99-d5.20261224.1-gd202d3e01",
+      "version": "go1.28.99-d5.20261225.1",
+      "tag": "go1.28.99-d5.20261225.1-g9affd0ffe",
+      "attestation_url": "https://toolchains.d5static.ca/go1.28.99-d5.20261225.1-g9affd0ffe/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-go\u0026tag=go1.28.99-d5.20261225.1-g9affd0ffe",
       "artifacts": [
         {
-          "name": "go1.28.99-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "go1.28.99-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "7f1a810c8ba8c347544cff01d124ac4bf619aa051ab98661933a213056a14720",
-          "url": "https://toolchains.d5static.ca/go1.28.99-d5.20261224.1-gd202d3e01/go1.28.99-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "f61b39402433ed9bf5c437f49bafaa8d0e57d22fb62cd271d56608e0d0c991d4",
+          "url": "https://toolchains.d5static.ca/go1.28.99-d5.20261225.1-g9affd0ffe/go1.28.99-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
         "repo": "golang/go",
-        "sha": "d202d3e015894fd6c6157e661238197cd142d12c"
+        "sha": "9affd0ffedd88def8409d99a04ac54a53fec1dc1"
       }
     },
     "jdk": {
@@ -152,98 +188,98 @@
       }
     },
     "lean": {
-      "version": "lean-v4.37.1-d5.20261224.1",
-      "tag": "lean-v4.37.1-d5.20261224.1",
-      "attestation_url": "https://toolchains.d5static.ca/lean-v4.37.1-d5.20261224.1/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-lean\u0026tag=lean-v4.37.1-d5.20261224.1",
+      "version": "lean-v4.37.1-d5.20261225.1",
+      "tag": "lean-v4.37.1-d5.20261225.1",
+      "attestation_url": "https://toolchains.d5static.ca/lean-v4.37.1-d5.20261225.1/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-lean\u0026tag=lean-v4.37.1-d5.20261225.1",
       "artifacts": [
         {
-          "name": "lean-v4.37.1-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "lean-v4.37.1-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "dfb65c080e8b004550b683d9637a7550602b8cac045be83288aea828571d497f",
-          "url": "https://toolchains.d5static.ca/lean-v4.37.1-d5.20261224.1/lean-v4.37.1-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "10794b8f8ce2b8b82cd3fdc9cc9130d42cf41e7bfd9a6b8f3c3d6fd8102eba64",
+          "url": "https://toolchains.d5static.ca/lean-v4.37.1-d5.20261225.1/lean-v4.37.1-d5.20261225.1.linux-amd64.tar.gz"
         }
       ]
     },
     "llvm": {
-      "version": "llvm-main-d5.20261224.1",
-      "tag": "llvm-main-d5.20261224.1-g1da207547",
-      "attestation_url": "https://toolchains.d5static.ca/llvm-main-d5.20261224.1-g1da207547/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-llvm\u0026tag=llvm-main-d5.20261224.1-g1da207547",
+      "version": "llvm-llvmorg-23.1.8-d5.20261225.1",
+      "tag": "llvm-llvmorg-23.1.8-d5.20261225.1-g8bd1f7f0e",
+      "attestation_url": "https://toolchains.d5static.ca/llvm-llvmorg-23.1.8-d5.20261225.1-g8bd1f7f0e/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-llvm\u0026tag=llvm-llvmorg-23.1.8-d5.20261225.1-g8bd1f7f0e",
       "artifacts": [
         {
-          "name": "llvm-main-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "llvm-llvmorg-23.1.8-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "5c75d5573c0ffd7df7b0a370ff59d0b67332ca888637f9ddc4236a27c600392a",
-          "url": "https://toolchains.d5static.ca/llvm-main-d5.20261224.1-g1da207547/llvm-main-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "0eaf69095ac87242b6440167d558333092571bbe97463d4298a0dfd9fe6706a3",
+          "url": "https://toolchains.d5static.ca/llvm-llvmorg-23.1.8-d5.20261225.1-g8bd1f7f0e/llvm-llvmorg-23.1.8-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
         "repo": "llvm/llvm-project",
-        "sha": "1da2075471d930429069bba63849b1dd03f2524c"
+        "sha": "8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3"
       }
     },
     "mpfr": {
       "version": "mpfr-4.2.2.bcr.5",
-      "tag": "mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261224.1",
-      "attestation_url": "https://toolchains.d5static.ca/mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261224.1/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-mpfr\u0026tag=mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261224.1",
+      "tag": "mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261225.1",
+      "attestation_url": "https://toolchains.d5static.ca/mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261225.1/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-mpfr\u0026tag=mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261225.1",
       "artifacts": [
         {
-          "name": "mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "6f4153b8d8c8fcedd7dd5e6ace31b2b406403e348d19c629dd49f8536efc25ea",
-          "url": "https://toolchains.d5static.ca/mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261224.1/mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "0863e0e3347d425813b5a990d69a3737ce7c63fd41b5f77bed42f18d946ab24c",
+          "url": "https://toolchains.d5static.ca/mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261225.1/mpfr-4.2.2.bcr.5-gmp-6.3.0.bcr.5-d5.20261225.1.linux-amd64.tar.gz"
         }
       ]
     },
     "node": {
-      "version": "node-trunk-d5.20261224.1",
-      "tag": "node-trunk-d5.20261224.1-g2315006bd",
-      "attestation_url": "https://toolchains.d5static.ca/node-trunk-d5.20261224.1-g2315006bd/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-node\u0026tag=node-trunk-d5.20261224.1-g2315006bd",
+      "version": "node-trunk-d5.20261225.1",
+      "tag": "node-trunk-d5.20261225.1-g8c0cfdedb",
+      "attestation_url": "https://toolchains.d5static.ca/node-trunk-d5.20261225.1-g8c0cfdedb/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-node\u0026tag=node-trunk-d5.20261225.1-g8c0cfdedb",
       "artifacts": [
         {
-          "name": "node-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "node-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "ff26437fedf4818c3a3559b90ae51514fa557d0f6111658b831fadca4897bba5",
-          "url": "https://toolchains.d5static.ca/node-trunk-d5.20261224.1-g2315006bd/node-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "60bd7a3a483f5353b444c38e3336a78e3d27ac980e8a1f85f84cc26d6a155afb",
+          "url": "https://toolchains.d5static.ca/node-trunk-d5.20261225.1-g8c0cfdedb/node-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
         "repo": "nodejs/node",
-        "sha": "2315006bd65ce19a776c8076698a03320358e076"
+        "sha": "8c0cfdedbf41f797b7ff827009f75509d6c34bcc"
       }
     },
     "oxlint": {
-      "version": "oxlint-trunk-d5.20261224.1",
-      "tag": "oxlint-trunk-d5.20261224.1-g2ba6bee99",
-      "attestation_url": "https://toolchains.d5static.ca/oxlint-trunk-d5.20261224.1-g2ba6bee99/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-oxlint\u0026tag=oxlint-trunk-d5.20261224.1-g2ba6bee99",
+      "version": "oxlint-trunk-d5.20261225.1",
+      "tag": "oxlint-trunk-d5.20261225.1-g5eb919e6c",
+      "attestation_url": "https://toolchains.d5static.ca/oxlint-trunk-d5.20261225.1-g5eb919e6c/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-oxlint\u0026tag=oxlint-trunk-d5.20261225.1-g5eb919e6c",
       "artifacts": [
         {
-          "name": "oxlint-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "oxlint-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "c359bc8165b9e8abba6a60cc13227dfb2e37dd32dc8489f637cec522ddcbc2aa",
-          "url": "https://toolchains.d5static.ca/oxlint-trunk-d5.20261224.1-g2ba6bee99/oxlint-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "938333abe257b0d0114eba9f62423670b716ebfdfee81c652fba67cb8a4ba0f5",
+          "url": "https://toolchains.d5static.ca/oxlint-trunk-d5.20261225.1-g5eb919e6c/oxlint-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
         "repo": "oxc-project/oxc",
-        "sha": "2ba6bee99de1c86c3adb79516e646f0e194f1914"
+        "sha": "5eb919e6cb671a8067009566234e2d44a87f060c"
       }
     },
     "pebble": {
-      "version": "pebble-trunk-d5.20261224.1",
-      "tag": "pebble-trunk-d5.20261224.1-ge06fce8a9",
-      "attestation_url": "https://toolchains.d5static.ca/pebble-trunk-d5.20261224.1-ge06fce8a9/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-pebble\u0026tag=pebble-trunk-d5.20261224.1-ge06fce8a9",
+      "version": "pebble-trunk-d5.20261225.1",
+      "tag": "pebble-trunk-d5.20261225.1-ge06fce8a9",
+      "attestation_url": "https://toolchains.d5static.ca/pebble-trunk-d5.20261225.1-ge06fce8a9/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-pebble\u0026tag=pebble-trunk-d5.20261225.1-ge06fce8a9",
       "artifacts": [
         {
-          "name": "pebble-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "pebble-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "7339e4926263742aa5bc310f7e87e0d06c287efb6084d4142cc2891e3e89935d",
-          "url": "https://toolchains.d5static.ca/pebble-trunk-d5.20261224.1-ge06fce8a9/pebble-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "b8075a672fa585738157096fdf1fb550d46e0430b661504dedd71a85460da48b",
+          "url": "https://toolchains.d5static.ca/pebble-trunk-d5.20261225.1-ge06fce8a9/pebble-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -252,16 +288,16 @@
       }
     },
     "pgbouncer": {
-      "version": "pgbouncer-trunk-d5.20261224.1",
-      "tag": "pgbouncer-trunk-d5.20261224.1-gedbf63930",
-      "attestation_url": "https://toolchains.d5static.ca/pgbouncer-trunk-d5.20261224.1-gedbf63930/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-pgbouncer\u0026tag=pgbouncer-trunk-d5.20261224.1-gedbf63930",
+      "version": "pgbouncer-trunk-d5.20261225.1",
+      "tag": "pgbouncer-trunk-d5.20261225.1-gedbf63930",
+      "attestation_url": "https://toolchains.d5static.ca/pgbouncer-trunk-d5.20261225.1-gedbf63930/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-pgbouncer\u0026tag=pgbouncer-trunk-d5.20261225.1-gedbf63930",
       "artifacts": [
         {
-          "name": "pgbouncer-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "pgbouncer-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "f1654ade480b7d5c9d0a367ff26646b724dab55566055159868350bcef606b92",
-          "url": "https://toolchains.d5static.ca/pgbouncer-trunk-d5.20261224.1-gedbf63930/pgbouncer-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "16a92476eea96fdfa3cae277881f34c5cf3c76991ee815b1b7587a58d4f6f26d",
+          "url": "https://toolchains.d5static.ca/pgbouncer-trunk-d5.20261225.1-gedbf63930/pgbouncer-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -270,34 +306,52 @@
       }
     },
     "pnpm": {
-      "version": "pnpm-trunk-d5.20261224.1",
-      "tag": "pnpm-trunk-d5.20261224.1-g2b429dfe1",
-      "attestation_url": "https://toolchains.d5static.ca/pnpm-trunk-d5.20261224.1-g2b429dfe1/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-pnpm\u0026tag=pnpm-trunk-d5.20261224.1-g2b429dfe1",
+      "version": "pnpm-trunk-d5.20261225.1",
+      "tag": "pnpm-trunk-d5.20261225.1-g2cfa6c936",
+      "attestation_url": "https://toolchains.d5static.ca/pnpm-trunk-d5.20261225.1-g2cfa6c936/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-pnpm\u0026tag=pnpm-trunk-d5.20261225.1-g2cfa6c936",
       "artifacts": [
         {
-          "name": "pnpm-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "pnpm-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "69de7ecd854f6841527a4c5919815287fb5e07e8958a005cb17e34da8d55d097",
-          "url": "https://toolchains.d5static.ca/pnpm-trunk-d5.20261224.1-g2b429dfe1/pnpm-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "656a90696a047cb6308107ffeb0cce2951881ae44b5ae9df8bbe5606398131cf",
+          "url": "https://toolchains.d5static.ca/pnpm-trunk-d5.20261225.1-g2cfa6c936/pnpm-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
         "repo": "pnpm/pnpm",
-        "sha": "2b429dfe1d9c26aae2025040395f0711b2369c0e"
+        "sha": "2cfa6c936783c434f3504e6f84531e1e22132ba6"
+      }
+    },
+    "postgres": {
+      "version": "postgres-v18.7-d5.20261225.1",
+      "tag": "postgres-v18.7-d5.20261225.1-gf5c41f668",
+      "attestation_url": "https://toolchains.d5static.ca/postgres-v18.7-d5.20261225.1-gf5c41f668/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-postgres\u0026tag=postgres-v18.7-d5.20261225.1-gf5c41f668",
+      "artifacts": [
+        {
+          "name": "postgres-v18.7-d5.20261225.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "e0a7a073772d926cc2b26b0fccc36f649d5b50c798039086cd4e289249e83649",
+          "url": "https://toolchains.d5static.ca/postgres-v18.7-d5.20261225.1-gf5c41f668/postgres-v18.7-d5.20261225.1.linux-amd64.tar.gz"
+        }
+      ],
+      "upstream": {
+        "repo": "postgres/postgres",
+        "sha": "f5c41f6681c910b3f69951bf6fb97c6d74605d25"
       }
     },
     "protoc": {
-      "version": "protoc-trunk-d5.20261224.1",
-      "tag": "protoc-trunk-d5.20261224.1-gb79e03025",
-      "attestation_url": "https://toolchains.d5static.ca/protoc-trunk-d5.20261224.1-gb79e03025/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-protoc\u0026tag=protoc-trunk-d5.20261224.1-gb79e03025",
+      "version": "protoc-trunk-d5.20261225.1",
+      "tag": "protoc-trunk-d5.20261225.1-gb79e03025",
+      "attestation_url": "https://toolchains.d5static.ca/protoc-trunk-d5.20261225.1-gb79e03025/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-protoc\u0026tag=protoc-trunk-d5.20261225.1-gb79e03025",
       "artifacts": [
         {
-          "name": "protoc-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "protoc-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "03c2b006ff694191cfa08a6ae4dfcd198b884ba46d07c390315829efc7ac9356",
-          "url": "https://toolchains.d5static.ca/protoc-trunk-d5.20261224.1-gb79e03025/protoc-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "47c0df1fa15567cc56df56fe2fc1a0a19a997b6ee3c9ddee88c3f182a0403e08",
+          "url": "https://toolchains.d5static.ca/protoc-trunk-d5.20261225.1-gb79e03025/protoc-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -306,16 +360,16 @@
       }
     },
     "python": {
-      "version": "python-v3.15.3-d5.20261224.1",
-      "tag": "python-v3.15.3-d5.20261224.1-g3c3c05ec0",
-      "attestation_url": "https://toolchains.d5static.ca/python-v3.15.3-d5.20261224.1-g3c3c05ec0/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-python\u0026tag=python-v3.15.3-d5.20261224.1-g3c3c05ec0",
+      "version": "python-v3.15.3-d5.20261225.1",
+      "tag": "python-v3.15.3-d5.20261225.1-g3c3c05ec0",
+      "attestation_url": "https://toolchains.d5static.ca/python-v3.15.3-d5.20261225.1-g3c3c05ec0/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-python\u0026tag=python-v3.15.3-d5.20261225.1-g3c3c05ec0",
       "artifacts": [
         {
-          "name": "python-v3.15.3-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "python-v3.15.3-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "7adad3c6126fa9095ec36e92175fd5a10475b8642511dcee59ce6c339f1ad29f",
-          "url": "https://toolchains.d5static.ca/python-v3.15.3-d5.20261224.1-g3c3c05ec0/python-v3.15.3-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "01b18048cde7a920e2d2d2dc097a8e298c197c680cd1206dd23f1b1606af24a6",
+          "url": "https://toolchains.d5static.ca/python-v3.15.3-d5.20261225.1-g3c3c05ec0/python-v3.15.3-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -324,34 +378,34 @@
       }
     },
     "quickjs": {
-      "version": "quickjs-trunk-d5.20261224.1",
-      "tag": "quickjs-trunk-d5.20261224.1-g1be9d97be",
-      "attestation_url": "https://toolchains.d5static.ca/quickjs-trunk-d5.20261224.1-g1be9d97be/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-quickjs\u0026tag=quickjs-trunk-d5.20261224.1-g1be9d97be",
+      "version": "quickjs-trunk-d5.20261225.1",
+      "tag": "quickjs-trunk-d5.20261225.1-gd1593db5c",
+      "attestation_url": "https://toolchains.d5static.ca/quickjs-trunk-d5.20261225.1-gd1593db5c/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-quickjs\u0026tag=quickjs-trunk-d5.20261225.1-gd1593db5c",
       "artifacts": [
         {
-          "name": "quickjs-trunk-d5.20261224.1.wasi-wasm32.tar.gz",
+          "name": "quickjs-trunk-d5.20261225.1.wasi-wasm32.tar.gz",
           "platform": "wasi_wasm32",
-          "sha256": "6086184e241610aa8763d1a95fecd79c56314f706d173e7e918e27a39dd8ac13",
-          "url": "https://toolchains.d5static.ca/quickjs-trunk-d5.20261224.1-g1be9d97be/quickjs-trunk-d5.20261224.1.wasi-wasm32.tar.gz"
+          "sha256": "3d517159a11554177c5feaecfc2489fb3230ba79a93cf783172a796414378c70",
+          "url": "https://toolchains.d5static.ca/quickjs-trunk-d5.20261225.1-gd1593db5c/quickjs-trunk-d5.20261225.1.wasi-wasm32.tar.gz"
         }
       ],
       "upstream": {
         "repo": "quickjs-ng/quickjs",
-        "sha": "1be9d97be830a174ac53ff64fa3d819d264c62df"
+        "sha": "d1593db5c1a9da7dd94911eaddfb91006b26fe42"
       }
     },
     "rcodesign": {
-      "version": "rcodesign-trunk-d5.20261224.1",
-      "tag": "rcodesign-trunk-d5.20261224.1-g0ebbd2ef3",
-      "attestation_url": "https://toolchains.d5static.ca/rcodesign-trunk-d5.20261224.1-g0ebbd2ef3/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-rcodesign\u0026tag=rcodesign-trunk-d5.20261224.1-g0ebbd2ef3",
+      "version": "rcodesign-trunk-d5.20261225.1",
+      "tag": "rcodesign-trunk-d5.20261225.1-g0ebbd2ef3",
+      "attestation_url": "https://toolchains.d5static.ca/rcodesign-trunk-d5.20261225.1-g0ebbd2ef3/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-rcodesign\u0026tag=rcodesign-trunk-d5.20261225.1-g0ebbd2ef3",
       "artifacts": [
         {
-          "name": "rcodesign-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "rcodesign-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "dcf718a99a936710475afb7912c13e62e8253b3b04cc71588a98c9b6b0cd0377",
-          "url": "https://toolchains.d5static.ca/rcodesign-trunk-d5.20261224.1-g0ebbd2ef3/rcodesign-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "63be2042b7f0086411f1d5db8900ecd1bae4235393c7e479f9fda4e28d276fb9",
+          "url": "https://toolchains.d5static.ca/rcodesign-trunk-d5.20261225.1-g0ebbd2ef3/rcodesign-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -360,16 +414,16 @@
       }
     },
     "restic": {
-      "version": "restic-trunk-d5.20261224.1",
-      "tag": "restic-trunk-d5.20261224.1-gc1812b9fb",
-      "attestation_url": "https://toolchains.d5static.ca/restic-trunk-d5.20261224.1-gc1812b9fb/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-restic\u0026tag=restic-trunk-d5.20261224.1-gc1812b9fb",
+      "version": "restic-trunk-d5.20261225.1",
+      "tag": "restic-trunk-d5.20261225.1-gc1812b9fb",
+      "attestation_url": "https://toolchains.d5static.ca/restic-trunk-d5.20261225.1-gc1812b9fb/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-restic\u0026tag=restic-trunk-d5.20261225.1-gc1812b9fb",
       "artifacts": [
         {
-          "name": "restic-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "restic-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "4a8fae894eb372cc13b844932a6af0cdbb2a28b34da5707b963c35b5dd723355",
-          "url": "https://toolchains.d5static.ca/restic-trunk-d5.20261224.1-gc1812b9fb/restic-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "7ba5a059ce85ecb2686c9c373df115ad1d27a6d611e9e292dc9c0bcee0f5c947",
+          "url": "https://toolchains.d5static.ca/restic-trunk-d5.20261225.1-gc1812b9fb/restic-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -378,34 +432,34 @@
       }
     },
     "rust": {
-      "version": "rust-trunk-d5.20261224.1",
-      "tag": "rust-trunk-d5.20261224.1-g33686a574",
-      "attestation_url": "https://toolchains.d5static.ca/rust-trunk-d5.20261224.1-g33686a574/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-rust\u0026tag=rust-trunk-d5.20261224.1-g33686a574",
+      "version": "rust-trunk-d5.20261225.1",
+      "tag": "rust-trunk-d5.20261225.1-gd4e69e7f8",
+      "attestation_url": "https://toolchains.d5static.ca/rust-trunk-d5.20261225.1-gd4e69e7f8/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-rust\u0026tag=rust-trunk-d5.20261225.1-gd4e69e7f8",
       "artifacts": [
         {
-          "name": "rust-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "rust-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "6c56f3c654212537e2b75432f8880f5659dd46a9bb9210c43933f059dbef3bae",
-          "url": "https://toolchains.d5static.ca/rust-trunk-d5.20261224.1-g33686a574/rust-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "f46989a6c0e2b4aa866a932dc11a4e8d3852d4811efe06e36514a32b114953a1",
+          "url": "https://toolchains.d5static.ca/rust-trunk-d5.20261225.1-gd4e69e7f8/rust-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
         "repo": "rust-lang/rust",
-        "sha": "33686a574337fa6c456e59b2b2acad2fc35d68c5"
+        "sha": "d4e69e7f8942c9319942c3147acc042bfce873b9"
       }
     },
     "swc": {
-      "version": "swc-trunk-d5.20261224.1",
-      "tag": "swc-trunk-d5.20261224.1-g65fc676f5",
-      "attestation_url": "https://toolchains.d5static.ca/swc-trunk-d5.20261224.1-g65fc676f5/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-swc\u0026tag=swc-trunk-d5.20261224.1-g65fc676f5",
+      "version": "swc-trunk-d5.20261225.1",
+      "tag": "swc-trunk-d5.20261225.1-g65fc676f5",
+      "attestation_url": "https://toolchains.d5static.ca/swc-trunk-d5.20261225.1-g65fc676f5/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-swc\u0026tag=swc-trunk-d5.20261225.1-g65fc676f5",
       "artifacts": [
         {
-          "name": "swc-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "swc-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "4c78d666c58e0e7f0c4bd1f1758831823b0f1d2e196764446a26e8463c137997",
-          "url": "https://toolchains.d5static.ca/swc-trunk-d5.20261224.1-g65fc676f5/swc-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "afe8b6db7513501c4f88c9ca584d16a1c237465402ad56525d633db0aca47294",
+          "url": "https://toolchains.d5static.ca/swc-trunk-d5.20261225.1-g65fc676f5/swc-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -414,39 +468,39 @@
       }
     },
     "tailscale": {
-      "version": "tailscale-trunk-d5.20261224.1",
-      "tag": "tailscale-trunk-d5.20261224.1-g71dd0c84d",
-      "attestation_url": "https://toolchains.d5static.ca/tailscale-trunk-d5.20261224.1-g71dd0c84d/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-tailscale\u0026tag=tailscale-trunk-d5.20261224.1-g71dd0c84d",
+      "version": "tailscale-trunk-d5.20261225.1",
+      "tag": "tailscale-trunk-d5.20261225.1-gb3c6c8175",
+      "attestation_url": "https://toolchains.d5static.ca/tailscale-trunk-d5.20261225.1-gb3c6c8175/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-tailscale\u0026tag=tailscale-trunk-d5.20261225.1-gb3c6c8175",
       "artifacts": [
         {
-          "name": "tailscale-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "tailscale-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "a89997eeaea722444add1b40dee1179629c182f5d31142f51442aec4914a5234",
-          "url": "https://toolchains.d5static.ca/tailscale-trunk-d5.20261224.1-g71dd0c84d/tailscale-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "0607d8a128105afaee02307866f5ab922b44353f40dd99418a1f5918fe1a0fb3",
+          "url": "https://toolchains.d5static.ca/tailscale-trunk-d5.20261225.1-gb3c6c8175/tailscale-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
         "repo": "tailscale/tailscale",
-        "sha": "71dd0c84df5ff1b85cbe07bf5bdcef1a51b48238"
+        "sha": "b3c6c81757947c70eb17104a2c5403dfbf3580a5"
       }
     },
     "tesseract": {
-      "version": "tesseract-trunk-d5.20261224.1",
-      "tag": "tesseract-trunk-d5.20261224.1-gc96141d36",
-      "attestation_url": "https://toolchains.d5static.ca/tesseract-trunk-d5.20261224.1-gc96141d36/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-tesseract\u0026tag=tesseract-trunk-d5.20261224.1-gc96141d36",
+      "version": "tesseract-trunk-d5.20261225.1",
+      "tag": "tesseract-trunk-d5.20261225.1-gca358dea5",
+      "attestation_url": "https://toolchains.d5static.ca/tesseract-trunk-d5.20261225.1-gca358dea5/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-tesseract\u0026tag=tesseract-trunk-d5.20261225.1-gca358dea5",
       "artifacts": [
         {
-          "name": "tesseract-trunk-d5.20261224.1.wasi-wasm32.tar.gz",
+          "name": "tesseract-trunk-d5.20261225.1.wasi-wasm32.tar.gz",
           "platform": "wasi_wasm32",
-          "sha256": "95638ad3dee9380eaf76f5db8ef73abfa358b10e669f792e01b4e29f5e6452c5",
-          "url": "https://toolchains.d5static.ca/tesseract-trunk-d5.20261224.1-gc96141d36/tesseract-trunk-d5.20261224.1.wasi-wasm32.tar.gz"
+          "sha256": "441d4958a04e9a910fe23e2bce6d966b2ff9b9285976d0330533a4aa416448da",
+          "url": "https://toolchains.d5static.ca/tesseract-trunk-d5.20261225.1-gca358dea5/tesseract-trunk-d5.20261225.1.wasi-wasm32.tar.gz"
         }
       ],
       "upstream": {
         "repo": "tesseract-ocr/tesseract",
-        "sha": "c96141d36dcc34fc3da28d7d31abca9f36f721be"
+        "sha": "ca358dea5d40c8a24e0738ec808f948db42df7c6"
       }
     },
     "typst": {
@@ -467,35 +521,53 @@
         "sha": "172df910adba27499c471d187b2b4461ea109828"
       }
     },
-    "victorialogs": {
-      "version": "victorialogs-trunk-d5.20261224.1",
-      "tag": "victorialogs-trunk-d5.20261224.1-gb3b047aba",
-      "attestation_url": "https://toolchains.d5static.ca/victorialogs-trunk-d5.20261224.1-gb3b047aba/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-victorialogs\u0026tag=victorialogs-trunk-d5.20261224.1-gb3b047aba",
+    "vaultwarden": {
+      "version": "vaultwarden-v1.38.0-d5.20261225.1",
+      "tag": "vaultwarden-v1.38.0-d5.20261225.1-gd9c15a57f",
+      "attestation_url": "https://toolchains.d5static.ca/vaultwarden-v1.38.0-d5.20261225.1-gd9c15a57f/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-vaultwarden\u0026tag=vaultwarden-v1.38.0-d5.20261225.1-gd9c15a57f",
       "artifacts": [
         {
-          "name": "victorialogs-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "vaultwarden-v1.38.0-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "51e0b975548cbac3e41e8cab2b3874e5beac67d638a35b7e3af0b09845b68c47",
-          "url": "https://toolchains.d5static.ca/victorialogs-trunk-d5.20261224.1-gb3b047aba/victorialogs-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "ee40af8ac7fda9ad5778e761e21a70cac23b457f5f3d132ba7c252de005f99b4",
+          "url": "https://toolchains.d5static.ca/vaultwarden-v1.38.0-d5.20261225.1-gd9c15a57f/vaultwarden-v1.38.0-d5.20261225.1.linux-amd64.tar.gz"
+        }
+      ],
+      "upstream": {
+        "repo": "dani-garcia/vaultwarden",
+        "sha": "d9c15a57f626348db121e48341e2a4c6b56b5547"
+      }
+    },
+    "victorialogs": {
+      "version": "victorialogs-trunk-d5.20261225.1",
+      "tag": "victorialogs-trunk-d5.20261225.1-ga6dff902d",
+      "attestation_url": "https://toolchains.d5static.ca/victorialogs-trunk-d5.20261225.1-ga6dff902d/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-victorialogs\u0026tag=victorialogs-trunk-d5.20261225.1-ga6dff902d",
+      "artifacts": [
+        {
+          "name": "victorialogs-trunk-d5.20261225.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "97d95806ed3015af769eba823d61f97e4462b51b1655d7211219b66b5b1df996",
+          "url": "https://toolchains.d5static.ca/victorialogs-trunk-d5.20261225.1-ga6dff902d/victorialogs-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
         "repo": "VictoriaMetrics/VictoriaLogs",
-        "sha": "b3b047aba68bf4c816431f220751545969813615"
+        "sha": "a6dff902ddb7cd51a461f5e35f8d1be4efdcfbbf"
       }
     },
     "victoriametrics": {
-      "version": "victoriametrics-trunk-d5.20261224.1",
-      "tag": "victoriametrics-trunk-d5.20261224.1-gdc941f10a",
-      "attestation_url": "https://toolchains.d5static.ca/victoriametrics-trunk-d5.20261224.1-gdc941f10a/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-victoriametrics\u0026tag=victoriametrics-trunk-d5.20261224.1-gdc941f10a",
+      "version": "victoriametrics-trunk-d5.20261225.1",
+      "tag": "victoriametrics-trunk-d5.20261225.1-gdc941f10a",
+      "attestation_url": "https://toolchains.d5static.ca/victoriametrics-trunk-d5.20261225.1-gdc941f10a/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-victoriametrics\u0026tag=victoriametrics-trunk-d5.20261225.1-gdc941f10a",
       "artifacts": [
         {
-          "name": "victoriametrics-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "victoriametrics-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "b4257408ba79fdb8895b1a77a5d5b370d1e8f3201134dd6c2b17e430964f2a06",
-          "url": "https://toolchains.d5static.ca/victoriametrics-trunk-d5.20261224.1-gdc941f10a/victoriametrics-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "03592dfd0a0130045e08cc5b5eea2c43925d9c70f67a1619e7b9b6ec8ca521b5",
+          "url": "https://toolchains.d5static.ca/victoriametrics-trunk-d5.20261225.1-gdc941f10a/victoriametrics-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -504,16 +576,16 @@
       }
     },
     "zig": {
-      "version": "zig-master-d5.20261224.1",
-      "tag": "zig-master-d5.20261224.1-g18ce961fc",
-      "attestation_url": "https://toolchains.d5static.ca/zig-master-d5.20261224.1-g18ce961fc/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-zig\u0026tag=zig-master-d5.20261224.1-g18ce961fc",
+      "version": "zig-master-d5.20261225.1",
+      "tag": "zig-master-d5.20261225.1-g18ce961fc",
+      "attestation_url": "https://toolchains.d5static.ca/zig-master-d5.20261225.1-g18ce961fc/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-zig\u0026tag=zig-master-d5.20261225.1-g18ce961fc",
       "artifacts": [
         {
-          "name": "zig-master-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "zig-master-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "fdfc8523fdc784637d58770553825acad1bffe80247118e3395696b95b65965c",
-          "url": "https://toolchains.d5static.ca/zig-master-d5.20261224.1-g18ce961fc/zig-master-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "e1353339d4e5ecbe1ecb5bea29dd16d63248d21c7b7f5d0f65f787ae07d80e23",
+          "url": "https://toolchains.d5static.ca/zig-master-d5.20261225.1-g18ce961fc/zig-master-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
@@ -522,16 +594,16 @@
       }
     },
     "zoekt": {
-      "version": "zoekt-trunk-d5.20261224.1",
-      "tag": "zoekt-trunk-d5.20261224.1-g5405482ef",
-      "attestation_url": "https://toolchains.d5static.ca/zoekt-trunk-d5.20261224.1-g5405482ef/attestation.d5.json",
-      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-zoekt\u0026tag=zoekt-trunk-d5.20261224.1-g5405482ef",
+      "version": "zoekt-trunk-d5.20261225.1",
+      "tag": "zoekt-trunk-d5.20261225.1-g5405482ef",
+      "attestation_url": "https://toolchains.d5static.ca/zoekt-trunk-d5.20261225.1-g5405482ef/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-zoekt\u0026tag=zoekt-trunk-d5.20261225.1-g5405482ef",
       "artifacts": [
         {
-          "name": "zoekt-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "name": "zoekt-trunk-d5.20261225.1.linux-amd64.tar.gz",
           "platform": "linux_amd64",
-          "sha256": "268a15c892a9c2254c4593f9c668166a22ac423868d4aa7811751686f9ed07d7",
-          "url": "https://toolchains.d5static.ca/zoekt-trunk-d5.20261224.1-g5405482ef/zoekt-trunk-d5.20261224.1.linux-amd64.tar.gz"
+          "sha256": "d4432f6671b0f30ad316565d3612e9031d103342bd395ab171129bdd37a45862",
+          "url": "https://toolchains.d5static.ca/zoekt-trunk-d5.20261225.1-g5405482ef/zoekt-trunk-d5.20261225.1.linux-amd64.tar.gz"
         }
       ],
       "upstream": {
