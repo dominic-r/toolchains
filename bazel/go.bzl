@@ -48,8 +48,8 @@ def _tip_go_binary_impl(ctx):
     ctx.actions.run(
         executable = ctx.executable._tip,
         inputs = depset([ctx.file.go_mod, ctx.file._go_version], transitive = [
-            depset(ctx.files.srcs),
-            depset(ctx.files._go_sdk),
+            ctx.attr.srcs[DefaultInfo].files,
+            ctx.attr._go_sdk[DefaultInfo].files,
         ]),
         outputs = [out],
         arguments = args,
@@ -97,8 +97,8 @@ def _tip_go_toolchain_impl(ctx):
     ctx.actions.run(
         executable = ctx.executable._tip,
         inputs = depset([ctx.file.root_file, ctx.file._go_version], transitive = [
-            depset(ctx.files.srcs),
-            depset(ctx.files._go_sdk),
+            ctx.attr.srcs[DefaultInfo].files,
+            ctx.attr._go_sdk[DefaultInfo].files,
         ]),
         outputs = [out],
         arguments = args,
