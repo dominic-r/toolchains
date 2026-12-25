@@ -6,7 +6,6 @@ _SRCS = [
     "main.go",
     "sign.go",
     "sign_http.go",
-    "smoke.go",
     "stamp.go",
     "wasm.go",
 ]
@@ -23,7 +22,6 @@ go_test(
     srcs = _SRCS + [
         "check_test.go",
         "sign_test.go",
-        "smoke_test.go",
         "stamp_test.go",
         "wasm_test.go",
     ],

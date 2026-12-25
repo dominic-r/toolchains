@@ -3,13 +3,113 @@ package main
 import (
 	"bytes"
 	"errors"
+	"flag"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
 )
 
 const (
 	wasmImportSection = 2
 	wasmExportSection = 7
+	maxWasmBytes      = 64 << 20
 )
+
+func runWasm(args []string) int {
+	fl := flag.NewFlagSet("wasm", flag.ExitOnError)
+	exportsFlag := fl.String("exports", "", "comma-separated required WASM export names")
+	importsFlag := fl.String("imports", "", "comma-separated allowed WASM import module names")
+	_ = fl.Parse(args)
+	if fl.NArg() != 1 {
+		usage()
+	}
+	if err := checkWasmFile(fl.Arg(0), splitNonEmpty(*exportsFlag), splitNonEmpty(*importsFlag)); err != nil {
+		fmt.Fprintln(os.Stderr, "tip wasm:", err)
+		return 1
+	}
+	return 0
+}
+
+func splitNonEmpty(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if t := strings.TrimSpace(p); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func checkWasmFile(path string, wantExports, allowedImports []string) error {
+	if len(wantExports) == 0 && len(allowedImports) == 0 {
+		return errors.New("require --exports, --imports, or both")
+	}
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	f, err := root.Open(filepath.Base(path))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if !fi.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a regular file", path)
+	}
+	module, err := io.ReadAll(io.LimitReader(f, maxWasmBytes+1))
+	if err != nil {
+		return err
+	}
+	if int64(len(module)) > maxWasmBytes {
+		return fmt.Errorf("%s exceeds %d byte limit", path, maxWasmBytes)
+	}
+	return checkWasmModule(module, wantExports, allowedImports)
+}
+
+func checkWasmModule(module []byte, wantExports, allowedImports []string) error {
+	exports, imports, err := wasmInterface(module)
+	if err != nil {
+		return err
+	}
+	exportSet := make(map[string]struct{}, len(exports))
+	for _, name := range exports {
+		exportSet[name] = struct{}{}
+	}
+	var problems []string
+	for _, name := range wantExports {
+		if _, ok := exportSet[name]; !ok {
+			problems = append(problems, "no export "+name)
+		}
+	}
+	if len(allowedImports) > 0 {
+		allowed := make(map[string]struct{}, len(allowedImports))
+		for _, m := range allowedImports {
+			allowed[m] = struct{}{}
+		}
+		reported := make(map[string]struct{})
+		for _, m := range imports {
+			if _, ok := allowed[m]; ok {
+				continue
+			}
+			if _, dup := reported[m]; dup {
+				continue
+			}
+			reported[m] = struct{}{}
+			problems = append(problems, "imports from "+m)
+		}
+	}
+	if len(problems) > 0 {
+		return errors.New(strings.Join(problems, "; "))
+	}
+	return nil
+}
 
 // wasmInterface returns the names a WebAssembly module exports and the module name of each import.
 func wasmInterface(module []byte) (exports, imports []string, err error) {

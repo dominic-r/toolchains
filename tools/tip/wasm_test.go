@@ -61,3 +61,14 @@ func TestWasmInterface(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckWasmModule(t *testing.T) {
+	module := wasmModule([][2]string{{"wasi_snapshot_preview1", "fd_write"}}, []string{"malloc", "free"})
+	if err := checkWasmModule(module, []string{"malloc", "free"}, []string{"wasi_snapshot_preview1", "env"}); err != nil {
+		t.Fatalf("checkWasmModule valid: %v", err)
+	}
+	if err := checkWasmModule(module, []string{"malloc", "missing"}, []string{"wasi_snapshot_preview1"}); err == nil ||
+		!strings.Contains(err.Error(), "no export missing") || !strings.Contains(err.Error(), "imports from env") {
+		t.Errorf("checkWasmModule invalid = %v; want missing export + disallowed import", err)
+	}
+}

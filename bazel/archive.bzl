@@ -5,8 +5,7 @@ remote build caches free of giant packaged tarballs) and embeds TOOLCHAIN_MANIFE
 rYYYYMMDD.N, Gerrit CL, and monorepo commit metadata.
 """
 
-load("@bazel_skylib//rules:native_binary.bzl", "native_test")
-load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@bazel_skylib//lib:shell.bzl", "shell")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
 load("@rules_pkg//pkg:providers.bzl", "PackageFilesInfo")
@@ -16,6 +15,77 @@ load("//bazel:stamp.bzl", "stamped_version", "toolchain_manifest")
 _PLATFORMS = ["linux_amd64"]
 _WASM = "wasi_wasm32"
 _CHECK_FLAGS = ["comment", "glibc"]
+
+_SMOKE_BODY = r"""WORK="$(mktemp -d "${TMPDIR:-/tmp}/tip-smoke.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+TREE="$WORK/tree"
+mkdir -p "$TREE" "$WORK/home" "$WORK/tmp"
+if tar -tzf "$ARCHIVE" | grep -Eq '(^/|^\.\.$|^\.\./|/\.\.$|/\.\./)'; then
+  echo "tip smoke: unsafe tar path in $ARCHIVE" >&2
+  exit 1
+fi
+tar -xzf "$ARCHIVE" --no-same-owner --strip-components=1 -C "$TREE"
+REAL_TREE="$(cd "$TREE" && pwd -P)"
+
+check_confined() {
+  local rel="$1"
+  case "$rel" in
+    ""|/*|..|../*|*/..|*/../*) echo "tip smoke: unsafe path $rel" >&2; exit 1 ;;
+  esac
+  [ -e "$TREE/$rel" ] || { echo "tip smoke: missing $rel" >&2; exit 1; }
+  local rp
+  rp="$(realpath -e "$TREE/$rel")"
+  case "$rp" in
+    "$REAL_TREE"|"$REAL_TREE"/*) ;;
+    *) echo "tip smoke: $rel escapes archive root ($rp)" >&2; exit 1 ;;
+  esac
+  printf '%s' "$rp"
+}
+
+trim_ws() {
+  local s
+  s="$(cat)"
+  s="${s#"${s%%[![:space:]]*}"}"
+  s="${s%"${s##*[![:space:]]}"}"
+  printf '%s' "$s"
+}
+
+check_run() {
+  local mode="$1" expected="$2" bin_rel="$3"
+  shift 3
+  local bin_path
+  bin_path="$(check_confined "$bin_rel")"
+  [ -f "$bin_path" ] && [ -x "$bin_path" ] || { echo "tip smoke: $bin_rel is not an executable file" >&2; exit 1; }
+  local out="$WORK/stdout" err="$WORK/stderr"
+  if ! (cd "$TREE" && env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$WORK/home" TMPDIR="$WORK/tmp" timeout 120 "$bin_path" "$@" >"$out" 2>"$err"); then
+    echo "tip smoke: $bin_rel $* failed:" >&2
+    head -c 65536 "$out" "$err" >&2 || true
+    exit 1
+  fi
+  case "$mode" in
+    stdout)
+      local got want
+      got="$(trim_ws < "$out")"
+      want="$(printf '%s' "$expected" | trim_ws)"
+      [ "$got" = "$want" ] || { echo "tip smoke: $bin_rel stdout '$got', want '$want'" >&2; exit 1; }
+      ;;
+    stdout_file)
+      local exp_path got want
+      exp_path="$(check_confined "$expected")"
+      got="$(trim_ws < "$out")"
+      want="$(trim_ws < "$exp_path")"
+      [ "$got" = "$want" ] || { echo "tip smoke: $bin_rel stdout '$got', want '$want' from $expected" >&2; exit 1; }
+      ;;
+    contains)
+      if ! grep -Fq -- "$expected" "$out" "$err"; then
+        echo "tip smoke: $bin_rel output missing '$expected':" >&2
+        head -c 65536 "$out" "$err" >&2 || true
+        exit 1
+      fi
+      ;;
+  esac
+}
+"""
 
 def _platform_transition_impl(_settings, attr):
     return {
@@ -100,11 +170,7 @@ def tip_archive(name, srcs, check, check_dirs = None, package_dir = None, platfo
 
     manifest_file = name + "_manifest_json"
     manifest_pkg = name + "_manifest_pkg"
-    toolchain_manifest(
-        name = manifest_file,
-        target = name,
-        upstream_ref = upstream_ref,
-    )
+    toolchain_manifest(name = manifest_file, target = name, upstream_ref = upstream_ref)
     pkg_files(
         name = manifest_pkg,
         srcs = [":" + manifest_file],
@@ -123,14 +189,12 @@ def tip_archive(name, srcs, check, check_dirs = None, package_dir = None, platfo
             srcs = archive_srcs,
             extension = "tar.gz",
             package_dir = package_dir if package_dir != None else "%s.%s-%s" % (version, os_name, arch),
-            # Never upload giant release tarballs into remote build caches.
             tags = ["manual", "no-remote-cache"],
         )
         _tip_archive(
             name = plat,
             platform = platform,
             tar = ":" + tar,
-            # Pass caller srcs (without manifest_pkg) so staging never declares a file inside a tree-artifact directory (e.g. go/TOOLCHAIN_MANIFEST.json inside go).
             srcs = srcs,
             check_dirs = check_dirs,
             tags = ["manual", "no-remote-cache"],
@@ -138,27 +202,68 @@ def tip_archive(name, srcs, check, check_dirs = None, package_dir = None, platfo
             **check
         )
 
+def _smoke_check_lines(checks):
+    lines = []
+    for c in checks:
+        if "file" in c:
+            lines.append("check_confined %s >/dev/null" % shell.quote(c["file"]))
+        elif "wasm" in c:
+            args = [
+                '"$TIP_BIN"',
+                "wasm",
+                shell.quote("--exports=" + ",".join(c.get("exports", []))),
+                shell.quote("--imports=" + ",".join(c.get("imports", []))),
+                '"$(check_confined %s)"' % shell.quote(c["wasm"]),
+            ]
+            lines.append(" ".join(args))
+        elif "run" in c:
+            if "stdout" in c:
+                mode, exp = "stdout", c["stdout"]
+            elif "stdout_file" in c:
+                mode, exp = "stdout_file", c["stdout_file"]
+            elif "contains" in c:
+                mode, exp = "contains", c["contains"]
+            else:
+                fail("tip_smoke: run check requires stdout, stdout_file, or contains: %r" % c)
+            parts = ["check_run", shell.quote(mode), shell.quote(exp)] + [shell.quote(a) for a in c["run"]]
+            lines.append(" ".join(parts))
+        else:
+            fail("tip_smoke: check requires file, run, or wasm: %r" % c)
+    return lines
+
+def _tip_smoke_test_impl(ctx):
+    checks = json.decode(ctx.attr.checks_json)
+    if not checks:
+        fail("tip_smoke: checks must not be empty")
+    has_wasm = any(["wasm" in c for c in checks])
+    tip_path = ctx.executable._tip.short_path if has_wasm else ""
+    script = "#!/usr/bin/env bash\nset -euo pipefail\nARCHIVE=%s\nTIP_BIN=%s\n" % (
+        shell.quote(ctx.file.archive.short_path),
+        shell.quote(tip_path),
+    ) + _SMOKE_BODY + "\n".join(_smoke_check_lines(checks)) + "\n"
+
+    runner = ctx.actions.declare_file(ctx.label.name + ".sh")
+    ctx.actions.write(output = runner, content = script, is_executable = True)
+    runfiles_list = [ctx.file.archive]
+    if has_wasm:
+        runfiles_list.append(ctx.executable._tip)
+    return [DefaultInfo(executable = runner, runfiles = ctx.runfiles(files = runfiles_list))]
+
+_tip_smoke_test = rule(
+    implementation = _tip_smoke_test_impl,
+    test = True,
+    attrs = {
+        "archive": attr.label(mandatory = True, allow_single_file = True),
+        "checks_json": attr.string(mandatory = True),
+        "_tip": attr.label(default = "//tools/tip", executable = True, cfg = "exec"),
+    },
+)
+
 def tip_smoke(name, checks, archive = None):
-    """Declares a manual-tagged smoke test running `tip smoke` on the host's archive from tip_archive."""
-    spec = name + "_checks"
-    if type(checks) == "dict":
-        content = select({k: [json.encode(v)] for k, v in checks.items()})
-    else:
-        content = [json.encode(checks)]
-    write_file(
-        name = spec,
-        out = spec + ".json",
-        content = content,
-        tags = ["manual"],
-    )
-    host = {"//conditions:default": archive} if archive else {"//bazel:" + p: ":" + p for p in _PLATFORMS}
-    native_test(
-        name = name,
-        src = "//tools/tip",
-        data = [":" + spec] + select({k: [v] for k, v in host.items()}),
-        args = select({k: ["smoke", "$(rootpath %s)" % v, "$(rootpath :%s)" % spec] for k, v in host.items()}),
-        tags = ["manual"],
-    )
+    """Declares a manual-tagged Starlark smoke test unpacking and verifying a tip_archive tarball."""
+    checks_json = select({k: json.encode(v) for k, v in checks.items()}) if type(checks) == "dict" else json.encode(checks)
+    arch = archive if archive else select({"//bazel:" + p: ":" + p for p in _PLATFORMS})
+    _tip_smoke_test(name = name, archive = arch, checks_json = checks_json, tags = ["manual"])
 
 def _cc_public_headers_impl(ctx):
     return [DefaultInfo(files = depset([
@@ -171,7 +276,5 @@ def _cc_public_headers_impl(ctx):
 cc_public_headers = rule(
     implementation = _cc_public_headers_impl,
     doc = "The direct public `hdrs` of each cc_library in `deps`, deduplicated against _virtual_includes.",
-    attrs = {
-        "deps": attr.label_list(mandatory = True, providers = [CcInfo]),
-    },
+    attrs = {"deps": attr.label_list(mandatory = True, providers = [CcInfo])},
 )
