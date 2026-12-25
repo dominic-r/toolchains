@@ -166,3 +166,19 @@ func BenchmarkMagic(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkCheckLinking(b *testing.B) {
+	ef, err := elf.Open("testdata/zig_exe/main")
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer ef.Close()
+	c := &checker{rules: rules{glibc: "2.41"}, shipped: map[string]bool{}}
+	b.ReportAllocs()
+	for b.Loop() {
+		c.problems = c.problems[:0]
+		if err := c.checkLinking("main", ef); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

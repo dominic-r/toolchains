@@ -21,11 +21,11 @@ type rules struct {
 }
 
 // Shared libraries a Linux file may need without shipping them: glibc and standard Debian/Ubuntu runtime libs.
-var glibcLibs = []string{
-	"libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1", "libresolv.so.2",
-	"libgcc_s.so.1", "libstdc++.so.6", "libz.so.1", "libssl.so.3", "libcrypto.so.3",
-	"libcurl.so.4", "libexpat.so.1", "libevent-2.1.so.7",
-	"ld-linux-x86-64.so.2", "ld-linux-aarch64.so.1",
+var glibcLibs = map[string]struct{}{
+	"libc.so.6": {}, "libm.so.6": {}, "libpthread.so.0": {}, "libdl.so.2": {}, "librt.so.1": {}, "libresolv.so.2": {},
+	"libgcc_s.so.1": {}, "libstdc++.so.6": {}, "libz.so.1": {}, "libssl.so.3": {}, "libcrypto.so.3": {},
+	"libcurl.so.4": {}, "libexpat.so.1": {}, "libevent-2.1.so.7": {},
+	"ld-linux-x86-64.so.2": {}, "ld-linux-aarch64.so.1": {},
 }
 
 var glibcVersion = regexp.MustCompile(`^GLIBC_([0-9]+(\.[0-9]+)+)$`)
@@ -327,7 +327,7 @@ func (c *checker) checkLinking(name string, f *elf.File) error {
 		return err
 	}
 	for _, lib := range libs {
-		if !slices.Contains(glibcLibs, lib) && !c.shipped[lib] {
+		if _, ok := glibcLibs[lib]; !ok && !c.shipped[lib] {
 			c.fail(name, "needs %s, which is neither glibc's nor shipped", lib)
 		}
 	}
