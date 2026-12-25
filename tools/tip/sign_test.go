@@ -131,3 +131,31 @@ func writeFile(t *testing.T, dir, name, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestSigningToken(t *testing.T) {
+	dir := t.TempDir()
+	good := filepath.Join(dir, "good.tok")
+	if err := os.WriteFile(good, []byte("secret-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := signingToken(good)
+	if err != nil || got != "secret-token" {
+		t.Fatalf("signingToken(good) = (%q, %v); want (secret-token, nil)", got, err)
+	}
+
+	link := filepath.Join(dir, "link.tok")
+	if err := os.Symlink(good, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := signingToken(link); err == nil {
+		t.Error("signingToken accepted symlink")
+	}
+
+	loose := filepath.Join(dir, "loose.tok")
+	if err := os.WriteFile(loose, []byte("secret-token\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := signingToken(loose); err == nil {
+		t.Error("signingToken accepted world-readable file")
+	}
+}

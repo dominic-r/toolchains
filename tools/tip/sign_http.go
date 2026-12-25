@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -17,14 +18,20 @@ func signingToken(tokenFile string) (string, error) {
 	if strings.TrimSpace(tokenFile) == "" {
 		return "", errors.New("--token-file is required")
 	}
-	fi, err := os.Lstat(tokenFile)
+	root, err := os.OpenRoot(filepath.Dir(tokenFile))
 	if err != nil {
 		return "", fmt.Errorf("read --token-file: %w", err)
 	}
-	if fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
+	defer root.Close()
+	base := filepath.Base(tokenFile)
+	li, err := root.Lstat(base)
+	if err != nil {
+		return "", fmt.Errorf("read --token-file: %w", err)
+	}
+	if li.Mode()&os.ModeSymlink != 0 || !li.Mode().IsRegular() {
 		return "", errors.New("--token-file must be a regular non-symlink file")
 	}
-	f, err := os.Open(tokenFile)
+	f, err := root.Open(base)
 	if err != nil {
 		return "", fmt.Errorf("read --token-file: %w", err)
 	}
@@ -32,6 +39,9 @@ func signingToken(tokenFile string) (string, error) {
 	openInfo, err := f.Stat()
 	if err != nil {
 		return "", fmt.Errorf("stat --token-file: %w", err)
+	}
+	if !os.SameFile(li, openInfo) {
+		return "", errors.New("--token-file changed during open")
 	}
 	if !openInfo.Mode().IsRegular() || openInfo.Mode().Perm()&0o077 != 0 {
 		return "", errors.New("--token-file must be a regular owner-only file (mode 0400/0600)")
