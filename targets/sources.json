@@ -13,8 +13,8 @@
   },
   "buf": {
     "repo": "bufbuild/buf",
-    "sha": "357966923b498369c3f45cd7e3e0c093f98a5118",
-    "sha256": "266355a3bb7b6f43280bb0d0df149bd9fb0140ad2b3b2661cddd9ff81ff16ec7",
+    "sha": "8abe680570ae1288edb870f7c8b372c9ac2bce61",
+    "sha256": "de2b8385cdcc6040c5f7f8f627524579ec4d23616da019b1e909586737a0f745",
     "delete": [
       "private/pkg/storage/storagetesting/testdata/symlink_loop"
     ]
@@ -53,8 +53,8 @@
   },
   "go": {
     "repo": "golang/go",
-    "sha": "d202d3e015894fd6c6157e661238197cd142d12c",
-    "sha256": "d99f0d488a256d86091e9d71bebef467e046ac47894adf789f51f8307817db63"
+    "sha": "9affd0ffedd88def8409d99a04ac54a53fec1dc1",
+    "sha256": "171b80868179835fd38afa4bb84524ce56a61f26e217a84ea1858370cfe80827"
   },
   "jdk": {
     "repo": "openjdk/jdk25u",
@@ -70,13 +70,13 @@
   },
   "node": {
     "repo": "nodejs/node",
-    "sha": "2315006bd65ce19a776c8076698a03320358e076",
-    "sha256": "4cb9894364db3c070fba38ad8ac4451bc300ccc35a5c36d78f700086639646b5"
+    "sha": "8c0cfdedbf41f797b7ff827009f75509d6c34bcc",
+    "sha256": "fb4980b4a1ad7a8a6743df81df4fa0f5ff8d91621b95aa7f5b4b9c70e56480d0"
   },
   "oxlint": {
     "repo": "oxc-project/oxc",
-    "sha": "2ba6bee99de1c86c3adb79516e646f0e194f1914",
-    "sha256": "db7f17ff2346b3c22ab5c5f9e58b4fa8d36e7edbaf4817f7543bf6b86df5f715"
+    "sha": "5eb919e6cb671a8067009566234e2d44a87f060c",
+    "sha256": "8a60d4f28105d61394b3a87a3488da868db5904639932f28c5540bd7e587b595"
   },
   "pebble": {
     "repo": "letsencrypt/pebble",
@@ -90,8 +90,8 @@
   },
   "pnpm": {
     "repo": "pnpm/pnpm",
-    "sha": "2b429dfe1d9c26aae2025040395f0711b2369c0e",
-    "sha256": "09eb011400356f901dcb42ed6ecb53ec3e4f19e33582ac6660dca0fe7daeea65"
+    "sha": "2cfa6c936783c434f3504e6f84531e1e22132ba6",
+    "sha256": "0e6ad0939c66fdbc36ab368c00a87bfd187acc9d7703d57eace91ccce0f6a041"
   },
   "postgres": {
     "repo": "postgres/postgres",
@@ -117,8 +117,8 @@
   },
   "quickjs": {
     "repo": "quickjs-ng/quickjs",
-    "sha": "1be9d97be830a174ac53ff64fa3d819d264c62df",
-    "sha256": "c557a3e5df12ad4d25919b6e09d850ec4e62ad43e7b6690a832d090a25c7bb51"
+    "sha": "d1593db5c1a9da7dd94911eaddfb91006b26fe42",
+    "sha256": "3ad0d71513a71f1a9a42788cb7ad2b1642badca2c2535ce53777f8debc11c480"
   },
   "rcodesign": {
     "repo": "indygreg/apple-platform-rs",
@@ -132,8 +132,8 @@
   },
   "rust": {
     "repo": "rust-lang/rust",
-    "sha": "33686a574337fa6c456e59b2b2acad2fc35d68c5",
-    "sha256": "2b46294262270e8d7515aa9da9deaa049dced9f69bbf00dea9e2ca06970f156e"
+    "sha": "d4e69e7f8942c9319942c3147acc042bfce873b9",
+    "sha256": "2e1341780682c96fc4f26aa986fc86aa0af0970db081c7a45b5f26de9a43280c"
   },
   "swc": {
     "repo": "swc-project/swc",
@@ -142,13 +142,13 @@
   },
   "tailscale": {
     "repo": "tailscale/tailscale",
-    "sha": "71dd0c84df5ff1b85cbe07bf5bdcef1a51b48238",
-    "sha256": "3efaa30fea472ef4281fa314aefa88c1e6af48ba690c57e56df45c0767e86d5a"
+    "sha": "b3c6c81757947c70eb17104a2c5403dfbf3580a5",
+    "sha256": "ae8888c1e26a586ba3b737777ea060d5b24183a0bf44301709592c02ff4a1575"
   },
   "tesseract": {
     "repo": "tesseract-ocr/tesseract",
-    "sha": "c96141d36dcc34fc3da28d7d31abca9f36f721be",
-    "sha256": "39861945dc59369408be1dccc399476e6560f321182a8406b5fc30a3ecf9ff1c",
+    "sha": "ca358dea5d40c8a24e0738ec808f948db42df7c6",
+    "sha256": "bb87972c23b96c33346b135983360859d558c383fadc0a5e7471e27b050bf624",
     "patches": [
       "wasi.patch"
     ]
@@ -167,8 +167,8 @@
   },
   "victorialogs": {
     "repo": "VictoriaMetrics/VictoriaLogs",
-    "sha": "b3b047aba68bf4c816431f220751545969813615",
-    "sha256": "a920ca039fadbede9474049fa98c93c3ecaac78d4383df3ea0a200233e560435"
+    "sha": "a6dff902ddb7cd51a461f5e35f8d1be4efdcfbbf",
+    "sha256": "a1c37b5f7ba6ee811a0c7b95d66f1cc070467dccbecee48122f883e62d664d2a"
   },
   "victoriametrics": {
     "repo": "VictoriaMetrics/VictoriaMetrics",
