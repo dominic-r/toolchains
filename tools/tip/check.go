@@ -20,11 +20,10 @@ type rules struct {
 	minos   string // the minos every Mach-O file and archive member must have
 }
 
-// Shared libraries a Linux file may need without shipping them: glibc and standard Debian/Ubuntu runtime libs.
+// Shared libraries a Linux file may need without shipping them: pure glibc and libgcc/libstdc++ runtime only.
 var glibcLibs = map[string]struct{}{
 	"libc.so.6": {}, "libm.so.6": {}, "libpthread.so.0": {}, "libdl.so.2": {}, "librt.so.1": {}, "libresolv.so.2": {},
-	"libgcc_s.so.1": {}, "libstdc++.so.6": {}, "libz.so.1": {}, "libssl.so.3": {}, "libcrypto.so.3": {},
-	"libcurl.so.4": {}, "libexpat.so.1": {}, "libevent-2.1.so.7": {},
+	"libgcc_s.so.1": {}, "libstdc++.so.6": {},
 	"ld-linux-x86-64.so.2": {}, "ld-linux-aarch64.so.1": {},
 }
 

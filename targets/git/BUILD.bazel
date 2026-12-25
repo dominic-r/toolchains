@@ -1,6 +1,6 @@
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
 load("@upstream_git//:commit.bzl", "COMMIT")
-load("//bazel:archive.bzl", "tip_archive")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
 load("//bazel:make.bzl", "make_toolchain_build")
 
 exports_files(["upstream.BUILD"])
@@ -8,23 +8,30 @@ exports_files(["upstream.BUILD"])
 make_toolchain_build(
     name = "git_build",
     srcs = "@upstream_git//:srcs",
-    bundle_shared_libs = ["libz.so.1"],
+    dep_dirs = [
+        "//targets/libs:zlib_static",
+        "//targets/libs:openssl_static",
+        "//targets/libs:expat_static",
+        "//targets/libs:curl_static",
+    ],
     enable_rust_var = "WITH_RUST=YesPlease",
     make_vars = {
+        "CC_LD_DYNPATH": "",
+        "CURLDIR": "{DEP:curl}",
+        "CURL_LIBCURL": "-L{DEP:curl}/lib -lcurl -L{DEP:openssl}/lib -lssl -lcrypto -L{DEP:zlib}/lib -lz",
+        "EXPATDIR": "{DEP:expat}",
         "NO_GETTEXT": "1",
         "NO_PERL": "1",
         "NO_PYTHON": "1",
         "NO_SVN_TESTS": "1",
         "NO_TCLTK": "1",
+        "OPENSSLDIR": "{DEP:openssl}",
         "RUNTIME_PREFIX": "YesPlease",
+        "ZLIB_PATH": "{DEP:zlib}",
     },
     mnemonic = "GitBuild",
     out_dir = "git",
     root_file = "@upstream_git//:COPYING",
-    rpaths = [
-        "$ORIGIN/../lib",
-        "$ORIGIN/../../lib",
-    ],
     target_compatible_with = [
         "@platforms//os:linux",
         "//platforms:zig",
@@ -42,8 +49,21 @@ tip_archive(
     name = "git",
     srcs = [":tree"],
     check = {"glibc": "2.43"},
-    check_dirs = ["git/bin"],
+    check_dirs = [
+        "git/bin",
+        "git/libexec/git-core",
+    ],
     manifest_prefix = "git",
     package_dir = "",
     upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":linux_amd64",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"file": "libexec/git-core/git-remote-https"},
+        {"run": ["bin/git", "--version"], "contains": "git version"},
+    ],
 )

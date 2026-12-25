@@ -15,6 +15,13 @@ configure_make_toolchain_build(
         "--disable-shared",
         "--with-ensurepip=install",
         "--disable-test-modules",
+        "--with-openssl={DEP:openssl}",
+        "--with-openssl-rpath=no",
+        "--without-system-expat",
+    ],
+    dep_dirs = [
+        "//targets/libs:openssl_static",
+        "//targets/libs:zlib_static",
     ],
     mnemonic = "PythonBuild",
     out_dir = "python",

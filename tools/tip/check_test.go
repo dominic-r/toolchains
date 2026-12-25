@@ -156,6 +156,92 @@ func TestElfCommentsSizeLimit(t *testing.T) {
 	}
 }
 
+func syntheticDynamicELF(libName string) []byte {
+	shstrtab := []byte("\x00.shstrtab\x00.dynstr\x00.dynamic\x00")
+	dynstr := append([]byte{0}, append([]byte(libName), 0)...)
+	var dyn [32]byte
+	binary.LittleEndian.PutUint64(dyn[0:8], uint64(elf.DT_NEEDED))
+	binary.LittleEndian.PutUint64(dyn[8:16], 1) // offset of libName in .dynstr
+	// Entry 2 is DT_NULL (all zeros).
+
+	const (
+		ehdrSize = 64
+		shdrSize = 64
+	)
+	shstrOff := uint64(ehdrSize)
+	dynstrOff := shstrOff + uint64(len(shstrtab))
+	dynOff := (dynstrOff + uint64(len(dynstr)) + 7) &^ 7
+	shoff := dynOff + uint64(len(dyn))
+	buf := make([]byte, shoff+4*shdrSize)
+
+	copy(buf[0:4], "\x7fELF")
+	buf[4] = byte(elf.ELFCLASS64)
+	buf[5] = byte(elf.ELFDATA2LSB)
+	buf[6] = byte(elf.EV_CURRENT)
+	binary.LittleEndian.PutUint16(buf[16:18], uint16(elf.ET_DYN))
+	binary.LittleEndian.PutUint16(buf[18:20], uint16(elf.EM_X86_64))
+	binary.LittleEndian.PutUint32(buf[20:24], uint32(elf.EV_CURRENT))
+	binary.LittleEndian.PutUint64(buf[40:48], shoff)
+	binary.LittleEndian.PutUint16(buf[52:54], ehdrSize)
+	binary.LittleEndian.PutUint16(buf[58:60], shdrSize)
+	binary.LittleEndian.PutUint16(buf[60:62], 4)
+	binary.LittleEndian.PutUint16(buf[62:64], 1)
+
+	copy(buf[shstrOff:], shstrtab)
+	copy(buf[dynstrOff:], dynstr)
+	copy(buf[dynOff:], dyn[:])
+
+	// Section 1: .shstrtab
+	s1 := buf[shoff+shdrSize:]
+	binary.LittleEndian.PutUint32(s1[0:4], 1)
+	binary.LittleEndian.PutUint32(s1[4:8], uint32(elf.SHT_STRTAB))
+	binary.LittleEndian.PutUint64(s1[24:32], shstrOff)
+	binary.LittleEndian.PutUint64(s1[32:40], uint64(len(shstrtab)))
+
+	// Section 2: .dynstr
+	s2 := buf[shoff+2*shdrSize:]
+	binary.LittleEndian.PutUint32(s2[0:4], 11)
+	binary.LittleEndian.PutUint32(s2[4:8], uint32(elf.SHT_STRTAB))
+	binary.LittleEndian.PutUint64(s2[24:32], dynstrOff)
+	binary.LittleEndian.PutUint64(s2[32:40], uint64(len(dynstr)))
+
+	// Section 3: .dynamic (sh_link = 2 -> .dynstr, sh_entsize = 16)
+	s3 := buf[shoff+3*shdrSize:]
+	binary.LittleEndian.PutUint32(s3[0:4], 19)
+	binary.LittleEndian.PutUint32(s3[4:8], uint32(elf.SHT_DYNAMIC))
+	binary.LittleEndian.PutUint64(s3[24:32], dynOff)
+	binary.LittleEndian.PutUint64(s3[32:40], uint64(len(dyn)))
+	binary.LittleEndian.PutUint32(s3[40:44], 2)
+	binary.LittleEndian.PutUint64(s3[56:64], 16)
+	return buf
+}
+
+func TestCheckRejectsHostNonGlibcLibs(t *testing.T) {
+	for _, lib := range []string{
+		"libz.so.1",
+		"libssl.so.3",
+		"libcrypto.so.3",
+		"libcurl.so.4",
+		"libexpat.so.1",
+		"libevent-2.1.so.7",
+	} {
+		t.Run(lib, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "prog"), syntheticDynamicELF(lib), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			got, err := check(dir, rules{glibc: "2.41"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []string{"prog: needs " + lib + ", which is neither glibc's nor shipped"}
+			if !slices.Equal(got, want) {
+				t.Errorf("check(%s) = %q, want %q", lib, got, want)
+			}
+		})
+	}
+}
+
 func BenchmarkMagic(b *testing.B) {
 	r := bytes.NewReader([]byte("\x7fELF\x02\x01\x01\x00"))
 	var buf [8]byte
