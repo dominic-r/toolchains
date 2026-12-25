@@ -197,7 +197,11 @@ func baseBuildEnv(workDir, nativeCache string) ([]string, []string) {
 		if _, err := exec.LookPath("ccache"); err == nil {
 			dir := filepath.Join(nativeCache, "ccache")
 			_ = os.MkdirAll(dir, 0o755)
-			env = append(env, "CCACHE_DIR="+dir)
+			env = append(env,
+				"CCACHE_DIR="+dir,
+				"CCACHE_NOHASHDIR=1",
+				"CCACHE_SLOPPINESS=time_macros,include_file_mtime,include_file_ctime",
+			)
 			ccacheFlags = []string{
 				"-DCMAKE_C_COMPILER_LAUNCHER=ccache",
 				"-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",

@@ -6,22 +6,9 @@ load("//bazel:native.bzl", "native_toolchain_build")
 exports_files(["upstream.BUILD"])
 
 native_toolchain_build(
-    name = "zig_host",
-    extra_root = "@zig_llvm_src//:LICENSE.TXT",
-    extra_srcs = ["@zig_llvm_src//:srcs"],
-    kind = "zig-host",
-    mnemonic = "ZigHostBuild",
-    out_dir = "zig_host",
-    root_file = "@upstream_zig//:LICENSE",
-    srcs = "@upstream_zig//:srcs",
-    target_compatible_with = ["//platforms:zig"],
-)
-
-native_toolchain_build(
     name = "zig_build",
     extra_root = "@zig_llvm_src//:LICENSE.TXT",
     extra_srcs = ["@zig_llvm_src//:srcs"],
-    host_tool = ":zig_host",
     kind = "zig",
     mnemonic = "ZigBuild",
     out_dir = "zig",

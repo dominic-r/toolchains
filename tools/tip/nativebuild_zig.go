@@ -25,15 +25,7 @@ func parseZigVersion(cmakeLists, rev string) string {
 	return fmt.Sprintf("%s.%s.%s-d5+%s", vals["MAJOR"], vals["MINOR"], vals["PATCH"], short)
 }
 
-func buildZigHost(o nativeOpts, workDir string) error {
-	env, ccache := baseBuildEnv(workDir, o.nativeCache)
-	rawCMake, err := os.ReadFile(filepath.Join(o.srcDir, "CMakeLists.txt"))
-	if err != nil {
-		return err
-	}
-	zigVer := parseZigVersion(string(rawCMake), o.buildRev)
-	hostPrefix := filepath.Join(workDir, "host")
-	llvmBuild := filepath.Join(workDir, "build-llvm-host")
+func buildZigLLVM(o nativeOpts, workDir, hostPrefix, llvmBuild string, env, ccache []string, extraTargets ...string) error {
 	llvmArgs := append([]string{
 		"-G", "Ninja",
 		"-S", filepath.Join(o.extraSrcDir, "llvm"),
@@ -47,6 +39,7 @@ func buildZigHost(o nativeOpts, workDir string) error {
 		"-DCMAKE_ASM_COMPILER=" + o.ccBin,
 		"-DCMAKE_AR=" + o.arBin,
 		"-DLLVM_ENABLE_PROJECTS=lld;clang",
+		"-DLLVM_BUILD_TOOLS=OFF",
 		"-DLLVM_ENABLE_ASSERTIONS=OFF",
 		"-DLLVM_ENABLE_BINDINGS=OFF",
 		"-DLLVM_ENABLE_LIBEDIT=OFF",
@@ -72,10 +65,14 @@ func buildZigHost(o nativeOpts, workDir string) error {
 	if err := runTool(workDir, env, o.cmakeBin, llvmArgs...); err != nil {
 		return err
 	}
-	if err := runTool(workDir, env, o.ninjaBin, "-C", llvmBuild, "install", "clang-tblgen"); err != nil {
+	ninjaArgs := append([]string{"-C", llvmBuild, "install", "llvm-config"}, extraTargets...)
+	if err := runTool(workDir, env, o.ninjaBin, ninjaArgs...); err != nil {
 		return err
 	}
-	zigBuild := filepath.Join(workDir, "build-zig-host")
+	return copyExecFile(filepath.Join(llvmBuild, "bin", "llvm-config"), filepath.Join(hostPrefix, "bin", "llvm-config"), 0o755)
+}
+
+func buildZigCMake(o nativeOpts, workDir, hostPrefix, zigBuild, zigVer string, env, ccache []string) error {
 	zigArgs := append([]string{
 		"-G", "Ninja",
 		"-S", o.srcDir,
@@ -86,15 +83,33 @@ func buildZigHost(o nativeOpts, workDir string) error {
 		"-DCMAKE_BUILD_TYPE=Release",
 		"-DCMAKE_C_COMPILER=" + o.ccBin,
 		"-DCMAKE_CXX_COMPILER=" + o.cxxBin,
-		"-DCMAKE_ASM_COMPILER=" + o.ccBin,
 		"-DCMAKE_AR=" + o.arBin,
 		"-DZIG_STATIC_LLVM=ON",
+		"-DZIG_USE_LLVM_CONFIG=ON",
+		"-DZIG_TARGET_TRIPLE=x86_64-linux-gnu.2.41",
+		"-DZIG_TARGET_MCPU=baseline",
+		"-DZIG_EXTRA_BUILD_ARGS=-Duse-zig-libcxx",
 		"-DZIG_VERSION=" + zigVer,
 	}, ccache...)
 	if err := runTool(workDir, env, o.cmakeBin, zigArgs...); err != nil {
 		return err
 	}
-	if err := runTool(workDir, env, o.ninjaBin, "-C", zigBuild, "install"); err != nil {
+	return runTool(workDir, env, o.ninjaBin, "-C", zigBuild, "install")
+}
+
+func buildZigHost(o nativeOpts, workDir string) error {
+	env, ccache := baseBuildEnv(workDir, o.nativeCache)
+	rawCMake, err := os.ReadFile(filepath.Join(o.srcDir, "CMakeLists.txt"))
+	if err != nil {
+		return err
+	}
+	zigVer := parseZigVersion(string(rawCMake), o.buildRev)
+	hostPrefix := filepath.Join(workDir, "host")
+	llvmBuild := filepath.Join(workDir, "build-llvm-host")
+	if err := buildZigLLVM(o, workDir, hostPrefix, llvmBuild, env, ccache, "clang-tblgen"); err != nil {
+		return err
+	}
+	if err := buildZigCMake(o, workDir, hostPrefix, filepath.Join(workDir, "build-zig-host"), zigVer, env, ccache); err != nil {
 		return err
 	}
 	_ = os.RemoveAll(o.outDir)
@@ -113,6 +128,36 @@ func buildZigHost(o nativeOpts, workDir string) error {
 }
 
 func buildZig(o nativeOpts, workDir string) error {
+	if o.hostToolDir != "" {
+		return buildZigCross(o, workDir)
+	}
+	env, ccache := baseBuildEnv(workDir, o.nativeCache)
+	rawCMake, err := os.ReadFile(filepath.Join(o.srcDir, "CMakeLists.txt"))
+	if err != nil {
+		return err
+	}
+	zigVer := parseZigVersion(string(rawCMake), o.buildRev)
+	hostPrefix := filepath.Join(workDir, "host")
+	if err := buildZigLLVM(o, workDir, hostPrefix, filepath.Join(workDir, "build-llvm-host"), env, ccache); err != nil {
+		return err
+	}
+	if err := buildZigCMake(o, workDir, hostPrefix, filepath.Join(workDir, "build-zig"), zigVer, env, ccache); err != nil {
+		return err
+	}
+	stageDir := filepath.Join(workDir, "stage")
+	if err := copyExecFile(filepath.Join(hostPrefix, "bin", "zig"), filepath.Join(stageDir, "zig"), 0o755); err != nil {
+		return err
+	}
+	if err := copyDirTree(filepath.Join(hostPrefix, "lib", "zig"), filepath.Join(stageDir, "lib")); err != nil {
+		return err
+	}
+	if err := copyExecFile(filepath.Join(o.srcDir, "LICENSE"), filepath.Join(stageDir, "LICENSE"), 0o644); err != nil {
+		return err
+	}
+	return replaceDir(stageDir, o.outDir)
+}
+
+func buildZigCross(o nativeOpts, workDir string) error {
 	env, ccache := baseBuildEnv(workDir, o.nativeCache)
 	hostZig := filepath.Join(o.hostToolDir, "bin", "zig")
 	verRaw, err := os.ReadFile(filepath.Join(o.hostToolDir, "VERSION"))
