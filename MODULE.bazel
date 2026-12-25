@@ -50,12 +50,18 @@ tools.pkgconfig(mode = "noop")
 toolchains = use_extension("//bazel:toolchains.bzl", "toolchains")
 use_repo(
     toolchains,
+    "curl_src",
+    "expat_src",
     "leptonica_src",
+    "libevent_src",
+    "meson_src",
+    "openssl_src",
     "tip_deps",
     "tip_go",
     "tip_jdk",
     "tip_rust",
     "wasi_sdk",
+    "zlib_src",
 )
 
 # WASI preview 1 C/C++ toolchain for quickjs and tesseract.

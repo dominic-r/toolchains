@@ -3,8 +3,9 @@
 Zero hardcoded versions, URLs, or SHA-256 digests live in this file:
 - Self-hosted bootstrap toolchains (@tip_go, @tip_jdk, @tip_rust) are read directly
   from //:MANIFEST.json (auto-updated by the toolchains CI pipeline).
-- Pinned upstream build dependencies (@wasi_sdk, @leptonica_src) are
-  read directly from //targets:deps.json (auto-updated by tip-updater bump).
+- Pinned upstream build dependencies (@wasi_sdk, @leptonica_src, @zlib_src,
+  @openssl_src, @expat_src, @curl_src, @libevent_src) are read directly from
+  //targets:deps.json (auto-updated by tip-updater bump).
 """
 
 def _host_platform(rctx):
@@ -220,22 +221,36 @@ _wasi_sdk_repo = repository_rule(
     },
 )
 
-def _leptonica_impl(rctx):
+_BUILD_FILES = ["BUILD", "BUILD.bazel", "WORKSPACE", "WORKSPACE.bazel", "MODULE.bazel", "REPO.bazel"]
+_SOURCE_ARCHIVES = ("leptonica", "zlib", "openssl", "expat", "curl", "libevent", "meson")
+
+def _source_archive_impl(rctx):
     rctx.download_and_extract(
         url = rctx.attr.url,
         sha256 = rctx.attr.sha256,
         stripPrefix = rctx.attr.strip_prefix,
     )
+    dirs = [rctx.path(".")]
+    for _ in range(1000000):
+        if not dirs:
+            break
+        for p in dirs.pop().readdir():
+            if p.is_dir:
+                dirs.append(p)
+            elif p.basename in _BUILD_FILES:
+                rctx.delete(p)
     rctx.file("BUILD.bazel", """package(default_visibility = ["//visibility:public"])
 
 filegroup(
     name = "srcs",
     srcs = glob(["**"], exclude = ["BUILD.bazel", "REPO.bazel"]),
 )
+
+exports_files(glob(["*"], exclude = ["BUILD.bazel", "REPO.bazel"]))
 """)
 
-_leptonica_repo = repository_rule(
-    implementation = _leptonica_impl,
+_source_archive_repo = repository_rule(
+    implementation = _source_archive_impl,
     attrs = {
         "url": attr.string(mandatory = True),
         "sha256": attr.string(mandatory = True),
@@ -267,12 +282,14 @@ def _toolchains_impl(mctx):
         sha256 = wasi["sha256"],
         strip_prefix = wasi["strip_prefix"],
     )
-    _leptonica_repo(
-        name = "leptonica_src",
-        url = lep["url"],
-        sha256 = lep["sha256"],
-        strip_prefix = lep["strip_prefix"],
-    )
+    for dep_name in _SOURCE_ARCHIVES:
+        d = deps[dep_name]
+        _source_archive_repo(
+            name = dep_name + "_src",
+            url = d["url"],
+            sha256 = d["sha256"],
+            strip_prefix = d["strip_prefix"],
+        )
     return mctx.extension_metadata(reproducible = True)
 
 toolchains = module_extension(

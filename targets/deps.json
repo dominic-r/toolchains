@@ -1,4 +1,24 @@
 {
+  "curl": {
+    "repo": "curl/curl",
+    "tag": "curl-8_24_0",
+    "tag_pattern": "^curl-8_[0-9]+_[0-9]+$",
+    "version": "8.24.0",
+    "asset_pattern": "^curl-8\\.[0-9]+\\.[0-9]+\\.tar\\.gz$",
+    "url": "https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.gz",
+    "strip_prefix": "curl-8.24.0",
+    "sha256": "879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4"
+  },
+  "expat": {
+    "repo": "libexpat/libexpat",
+    "tag": "R_2_11_0",
+    "tag_pattern": "^R_[0-9]+_[0-9]+_[0-9]+$",
+    "version": "2.11.0",
+    "asset_pattern": "^expat-[0-9]+\\.[0-9]+\\.[0-9]+\\.tar\\.gz$",
+    "url": "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.gz",
+    "strip_prefix": "expat-2.11.0",
+    "sha256": "b3e3fcbb629e4d357a9cc0af5b146b85959bcf1cefe87e529d2c0a9234be737f"
+  },
   "leptonica": {
     "repo": "DanBloomberg/leptonica",
     "tag": "1.87.0",
@@ -7,6 +27,36 @@
     "url": "https://github.com/DanBloomberg/leptonica/archive/refs/tags/1.87.0.tar.gz",
     "strip_prefix": "leptonica-1.87.0",
     "sha256": "fa2b40c5caea96d1bb93a97486262aed8731b69ce25a84a6bf5d25323e33f631"
+  },
+  "libevent": {
+    "repo": "libevent/libevent",
+    "tag": "release-2.1.13-stable",
+    "tag_pattern": "^release-2\\.1\\.[0-9]+-stable$",
+    "version": "2.1.13",
+    "asset_pattern": "^libevent-2\\.1\\.[0-9]+-stable\\.tar\\.gz$",
+    "url": "https://github.com/libevent/libevent/releases/download/release-2.1.13-stable/libevent-2.1.13-stable.tar.gz",
+    "strip_prefix": "libevent-2.1.13-stable",
+    "sha256": "f7e9383b8c0baa81b687e5b5eecc01beefaf1b19b64151d95ed61647fe7a315c"
+  },
+  "meson": {
+    "repo": "mesonbuild/meson",
+    "tag": "1.13.1",
+    "tag_pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+    "version": "1.13.1",
+    "asset_pattern": "^meson-[0-9]+\\.[0-9]+\\.[0-9]+\\.tar\\.gz$",
+    "url": "https://github.com/mesonbuild/meson/releases/download/1.13.1/meson-1.13.1.tar.gz",
+    "strip_prefix": "meson-1.13.1",
+    "sha256": "5d9174368bcbd90902a8283311ac28f8d8a4aca7e0a01a8da4d547917add3cf2"
+  },
+  "openssl": {
+    "repo": "openssl/openssl",
+    "tag": "openssl-3.5.10",
+    "tag_pattern": "^openssl-3\\.5\\.[0-9]+$",
+    "version": "3.5.10",
+    "asset_pattern": "^openssl-3\\.5\\.[0-9]+\\.tar\\.gz$",
+    "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz",
+    "strip_prefix": "openssl-3.5.10",
+    "sha256": "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
   },
   "wasi_sdk": {
     "repo": "WebAssembly/wasi-sdk",
@@ -17,5 +67,15 @@
     "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-x86_64-linux.tar.gz",
     "strip_prefix": "wasi-sdk-35.0-x86_64-linux",
     "sha256": "92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72"
+  },
+  "zlib": {
+    "repo": "madler/zlib",
+    "tag": "v1.4",
+    "tag_pattern": "^v[0-9]+\\.[0-9]+(\\.[0-9]+)?$",
+    "version": "1.4",
+    "asset_pattern": "^zlib-[0-9]+\\.[0-9]+(\\.[0-9]+)?\\.tar\\.gz$",
+    "url": "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz",
+    "strip_prefix": "zlib-1.4",
+    "sha256": "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
   }
 }
