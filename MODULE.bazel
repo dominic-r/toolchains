@@ -6,8 +6,11 @@ module(
 )
 
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "bison", version = "3.8.2.bcr.14")
+bazel_dep(name = "flex", version = "2.6.4.bcr.11")
 bazel_dep(name = "gmp", version = "6.3.0.bcr.5")
 bazel_dep(name = "hermetic_cc_toolchain", version = "4.3.0")
+bazel_dep(name = "m4", version = "1.4.21.bcr.9")
 bazel_dep(name = "mpfr", version = "4.2.2.bcr.5")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.30")
@@ -50,12 +53,14 @@ tools.pkgconfig(mode = "noop")
 toolchains = use_extension("//bazel:toolchains.bzl", "toolchains")
 use_repo(
     toolchains,
+    "bw_web_builds_src",
     "curl_src",
     "expat_src",
     "leptonica_src",
     "libevent_src",
     "meson_src",
     "openssl_src",
+    "pgvector_src",
     "tip_deps",
     "tip_go",
     "tip_jdk",
@@ -72,8 +77,10 @@ upstream = use_extension("//bazel:upstream.bzl", "upstream")
 use_repo(
     upstream,
     "tip_env",
+    "upstream_age",
     "upstream_bazelisk",
     "upstream_buf",
+    "upstream_busybox",
     "upstream_caddy",
     "upstream_copybara",
     "upstream_esbuild",
@@ -87,6 +94,7 @@ use_repo(
     "upstream_pebble",
     "upstream_pgbouncer",
     "upstream_pnpm",
+    "upstream_postgres",
     "upstream_protoc",
     "upstream_python",
     "upstream_quickjs",
@@ -97,6 +105,7 @@ use_repo(
     "upstream_tailscale",
     "upstream_tesseract",
     "upstream_typst",
+    "upstream_vaultwarden",
     "upstream_victorialogs",
     "upstream_victoriametrics",
     "upstream_zig",

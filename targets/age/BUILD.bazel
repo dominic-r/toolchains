@@ -1,0 +1,71 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_age//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke", "tip_version")
+load("//bazel:go.bzl", "tip_go_binary")
+
+exports_files(["upstream.BUILD"])
+
+tip_go_binary(
+    name = "age_bin",
+    srcs = "@upstream_age//:srcs",
+    go_mod = "@upstream_age//:go.mod",
+    out = "age",
+    package = "./cmd/age",
+    x_defs = {
+        "main.Version": tip_version("age"),
+    },
+)
+
+tip_go_binary(
+    name = "age_keygen_bin",
+    srcs = "@upstream_age//:srcs",
+    go_mod = "@upstream_age//:go.mod",
+    out = "age-keygen",
+    package = "./cmd/age-keygen",
+    x_defs = {
+        "main.Version": tip_version("age"),
+    },
+)
+
+pkg_files(
+    name = "bin",
+    srcs = [
+        ":age_bin",
+        ":age_keygen_bin",
+    ],
+    attributes = pkg_attributes(mode = "0755"),
+    prefix = "age/bin",
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "root",
+    srcs = ["@upstream_age//:licenses"],
+    attributes = pkg_attributes(mode = "0644"),
+    prefix = "age",
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "age",
+    srcs = [
+        ":bin",
+        ":root",
+    ],
+    check = {"glibc": "2.41"},
+    check_dirs = ["age/bin"],
+    manifest_prefix = "age",
+    package_dir = "",
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":linux_amd64",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"run": ["bin/age", "--version"], "contains": "age-"},
+        {"run": ["bin/age-keygen", "--version"], "contains": "age-"},
+        {"run": ["bin/age-keygen"], "contains": "age1pq1"},
+    ],
+)

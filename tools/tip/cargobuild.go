@@ -10,37 +10,66 @@ import (
 	"strings"
 )
 
+type cargoBuildOpts struct {
+	srcDir, pkg            string
+	bins, outs             []string
+	depDirs, envPairs      []string
+	ccBin, cxxBin, arBin   string
+	cmakeBin               string
+	cacheDir, rustRoot     string
+	version, release, cl   string
+	rev                    string
+	extra                  []string
+}
+
 func runCargoBuild(args []string) int {
 	fs := flag.NewFlagSet("cargo-build", flag.ContinueOnError)
 	srcDir := fs.String("src", "", "upstream Rust workspace directory")
 	pkg := fs.String("package", "", "optional cargo --package")
 	bins := fs.String("bins", "", "comma-separated binary names to build")
 	outFiles := fs.String("outs", "", "comma-separated output file paths matching --bins")
+	var depDirs, envPairs multiStringFlag
+	fs.Var(&depDirs, "dep-dir", "optional dependency prefix directory (repeatable)")
+	fs.Var(&envPairs, "env", "optional KEY=VAL env override (repeatable)")
+	ccBin := fs.String("cc", "", "optional C compiler executable path")
+	cxxBin := fs.String("cxx", "", "optional C++ compiler executable path")
+	arBin := fs.String("ar", "", "optional archiver executable path")
+	cmakeBin := fs.String("cmake", "", "optional cmake executable path")
 	cacheDir := fs.String("cache-dir", "", "optional native cache directory for cargo + sccache")
 	rustRoot := fs.String("rust-root", "", "optional self-hosted @tip_rust sysroot directory")
+	version := fs.String("version", "dev", "d5 stamped toolchain version")
 	release := fs.String("release", "dev", "d5 release tag")
 	cl := fs.String("cl", "local", "Gerrit CL number")
 	rev := fs.String("rev", "dirty", "git revision")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if err := execCargoBuild(*srcDir, *pkg, splitNonEmpty(*bins), splitNonEmpty(*outFiles), *cacheDir, *rustRoot, *release, *cl, *rev, fs.Args()); err != nil {
+	err := execCargoBuild(cargoBuildOpts{
+		srcDir: *srcDir, pkg: *pkg,
+		bins: splitNonEmpty(*bins), outs: splitNonEmpty(*outFiles),
+		depDirs: depDirs, envPairs: envPairs,
+		ccBin: *ccBin, cxxBin: *cxxBin, arBin: *arBin, cmakeBin: *cmakeBin,
+		cacheDir: *cacheDir, rustRoot: *rustRoot,
+		version: *version, release: *release, cl: *cl, rev: *rev,
+		extra: fs.Args(),
+	})
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "tip cargo-build:", err)
 		return 1
 	}
 	return 0
 }
 
-func execCargoBuild(srcDir, pkg string, bins, outs []string, cacheDir, rustRoot, release, cl, rev string, extra []string) error {
-	if srcDir == "" || len(bins) == 0 || len(bins) != len(outs) {
+func execCargoBuild(opts cargoBuildOpts) error {
+	if opts.srcDir == "" || len(opts.bins) == 0 || len(opts.bins) != len(opts.outs) {
 		return fmt.Errorf("require --src and matching --bins/--outs lists")
 	}
-	absSrc, err := filepath.Abs(srcDir)
+	absSrc, err := filepath.Abs(opts.srcDir)
 	if err != nil {
 		return err
 	}
-	absOuts := make([]string, len(outs))
-	for i, o := range outs {
+	absOuts := make([]string, len(opts.outs))
+	for i, o := range opts.outs {
 		absOuts[i], err = filepath.Abs(o)
 		if err != nil {
 			return err
@@ -53,43 +82,31 @@ func execCargoBuild(srcDir, pkg string, bins, outs []string, cacheDir, rustRoot,
 	defer func() { _ = os.RemoveAll(targetDir) }()
 
 	cmdArgs := []string{"build", "--release", "--locked", "--target-dir", targetDir}
-	if pkg != "" {
-		if strings.HasPrefix(pkg, "-") {
-			return fmt.Errorf("invalid --package %q", pkg)
+	if opts.pkg != "" {
+		if strings.HasPrefix(opts.pkg, "-") {
+			return fmt.Errorf("invalid --package %q", opts.pkg)
 		}
-		cmdArgs = append(cmdArgs, "--package", pkg)
+		cmdArgs = append(cmdArgs, "--package", opts.pkg)
 	}
-	for _, b := range bins {
+	for _, b := range opts.bins {
 		if strings.HasPrefix(b, "-") {
 			return fmt.Errorf("invalid --bins entry %q", b)
 		}
 		cmdArgs = append(cmdArgs, "--bin", b)
 	}
-	if err := validateCargoExtraArgs(extra); err != nil {
+	if err := validateCargoExtraArgs(opts.extra); err != nil {
 		return err
 	}
-	cmdArgs = append(cmdArgs, extra...)
+	cmdArgs = append(cmdArgs, opts.extra...)
 
-	env := append(cargoBaseEnv(),
-		"D5_TOOLCHAIN_VENDOR=d5-internal",
-		"D5_TOOLCHAIN_RELEASE="+release,
-		"D5_TOOLCHAIN_CL="+cl,
-		"D5_TOOLCHAIN_REV="+rev,
-		"CARGO_TERM_COLOR=never",
-	)
-	if cacheDir != "" {
-		env = append(env,
-			"CARGO_HOME="+filepath.Join(cacheDir, "cargo"),
-			"SCCACHE_DIR="+filepath.Join(cacheDir, "sccache"),
-		)
-		if sc, lookErr := exec.LookPath("sccache"); lookErr == nil {
-			env = append(env, "RUSTC_WRAPPER="+sc)
-		}
+	env, err := buildCargoEnv(opts, targetDir)
+	if err != nil {
+		return err
 	}
 
 	cargoBin := "cargo"
-	if rustRoot != "" {
-		absRust, rerr := filepath.Abs(rustRoot)
+	if opts.rustRoot != "" {
+		absRust, rerr := filepath.Abs(opts.rustRoot)
 		if rerr != nil {
 			return rerr
 		}
@@ -114,12 +131,122 @@ func execCargoBuild(srcDir, pkg string, bins, outs []string, cacheDir, rustRoot,
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("cargo build: %w", err)
 	}
-	for i, b := range bins {
+	for i, b := range opts.bins {
 		if err := copyExecFile(filepath.Join(targetDir, "release", b), absOuts[i], 0o755); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func buildCargoEnv(opts cargoBuildOpts, targetDir string) ([]string, error) {
+	env := append(cargoBaseEnv(),
+		"D5_TOOLCHAIN_VENDOR=d5-internal",
+		"D5_TOOLCHAIN_RELEASE="+opts.release,
+		"D5_TOOLCHAIN_CL="+opts.cl,
+		"D5_TOOLCHAIN_REV="+opts.rev,
+		"CARGO_TERM_COLOR=never",
+	)
+	if opts.cacheDir != "" {
+		env = append(env,
+			"CARGO_HOME="+filepath.Join(opts.cacheDir, "cargo"),
+			"SCCACHE_DIR="+filepath.Join(opts.cacheDir, "sccache"),
+		)
+		if sc, lookErr := exec.LookPath("sccache"); lookErr == nil {
+			env = append(env, "RUSTC_WRAPPER="+sc)
+		}
+	}
+	tokens := map[string]string{
+		"{TIP_VERSION}": opts.version,
+		"{TIP_RELEASE}": opts.release,
+	}
+	if len(opts.depDirs) > 0 {
+		var cppFlags, ldFlags, pkgConfig []string
+		for _, d := range opts.depDirs {
+			abs, err := filepath.Abs(d)
+			if err != nil {
+				return nil, err
+			}
+			key := "{DEP:" + filepath.Base(abs) + "}"
+			if prev, dup := tokens[key]; dup {
+				return nil, fmt.Errorf("duplicate --dep-dir basename %q (%s and %s)", filepath.Base(abs), prev, abs)
+			}
+			tokens[key] = abs
+			if fi, err := os.Stat(filepath.Join(abs, "bin")); err == nil && fi.IsDir() {
+				env = prependPath(env, filepath.Join(abs, "bin"))
+			}
+			if fi, err := os.Stat(filepath.Join(abs, "include")); err == nil && fi.IsDir() {
+				cppFlags = append(cppFlags, "-I"+filepath.Join(abs, "include"))
+			}
+			for _, sub := range []string{"lib", "lib64"} {
+				libDir := filepath.Join(abs, sub)
+				if fi, err := os.Stat(libDir); err == nil && fi.IsDir() {
+					ldFlags = append(ldFlags, "-L"+libDir)
+				}
+				pcDir := filepath.Join(libDir, "pkgconfig")
+				if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
+					pkgConfig = append(pkgConfig, pcDir)
+				}
+			}
+		}
+		if len(cppFlags) > 0 {
+			env = prependEnvSpace(env, "CPPFLAGS", strings.Join(cppFlags, " "))
+		}
+		if len(ldFlags) > 0 {
+			env = prependEnvSpace(env, "LDFLAGS", strings.Join(ldFlags, " "))
+		}
+		if len(pkgConfig) > 0 {
+			env = prependEnvList(env, "PKG_CONFIG_PATH", pkgConfig)
+		}
+	}
+	if opts.ccBin != "" {
+		cc, err := resolveCC(opts.ccBin)
+		if err != nil {
+			return nil, err
+		}
+		cwd, err := os.Getwd()
+		if err != nil {
+			return nil, err
+		}
+		zigCache := filepath.Join(targetDir, "zig-cache")
+		env = withEnvOverride(env, "EXT_BUILD_ROOT", cwd)
+		env = withEnvOverride(env, "ZIG_GLOBAL_CACHE_DIR", zigCache)
+		env = withEnvOverride(env, "ZIG_LOCAL_CACHE_DIR", zigCache)
+		env = withEnvOverride(env, "CC", cc)
+		env = withEnvOverride(env, "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", cc)
+		if opts.cxxBin != "" {
+			if cxx, err := filepath.Abs(opts.cxxBin); err == nil {
+				env = withEnvOverride(env, "CXX", cxx)
+			}
+		}
+		if opts.arBin != "" {
+			if ar, err := filepath.Abs(opts.arBin); err == nil {
+				env = withEnvOverride(env, "AR", ar)
+				ranlib := filepath.Join(filepath.Dir(ar), "ranlib")
+				if fi, err := os.Stat(ranlib); err == nil && !fi.IsDir() {
+					env = withEnvOverride(env, "RANLIB", ranlib)
+				}
+			}
+		}
+	}
+	if opts.cmakeBin != "" {
+		if cm := resolveTool(opts.cmakeBin, "cmake"); cm != "" {
+			env = prependPath(env, filepath.Dir(cm))
+			env = withEnvOverride(env, "CMAKE", cm)
+		}
+	}
+	for _, pair := range opts.envPairs {
+		k, rawVal, ok := strings.Cut(pair, "=")
+		if !ok || !identRe.MatchString(k) {
+			return nil, fmt.Errorf("invalid --env entry %q", pair)
+		}
+		val, err := expandTokens(rawVal, tokens)
+		if err != nil {
+			return nil, fmt.Errorf("env[%s]: %w", k, err)
+		}
+		env = withEnvOverride(env, k, val)
+	}
+	return env, nil
 }
 
 func copyExecFile(src, dst string, mode os.FileMode) error {

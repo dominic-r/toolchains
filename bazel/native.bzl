@@ -29,13 +29,16 @@ def native_common_attrs(
         include_host_tool = False,
         include_extra_out = False,
         include_meson = False,
-        include_network = False):
+        include_network = False,
+        include_post_install = False):
     """Returns standard typed attributes shared by declarative native toolchain build rules."""
     attrs = {
         "srcs": attr.label(mandatory = True),
         "root_file": attr.label(mandatory = True, allow_single_file = True),
         "out_dir": attr.string(mandatory = True),
         "mnemonic": attr.string(default = default_mnemonic),
+        "extra_tools": attr.label_list(cfg = "exec"),
+        "tool_data": attr.label_keyed_string_dict(allow_files = True, cfg = "exec"),
         "_tip": attr.label(default = "//tools/tip", executable = True, cfg = "exec"),
     }
     if include_extra_out:
@@ -63,9 +66,12 @@ def native_common_attrs(
         attrs["_meson_srcs"] = attr.label(default = "@meson_src//:srcs", cfg = "exec")
     if include_network:
         attrs["requires_network"] = attr.bool(default = False)
+    if include_post_install:
+        attrs["post_install_src"] = attr.label()
+        attrs["post_install_root_file"] = attr.label(allow_single_file = True)
     return attrs
 
-def _resolve_foreign_tool_bin(tc_data, bin_name):
+def resolve_foreign_tool_bin(tc_data, bin_name):
     if bin_name == "ninja" and tc_data.env:
         real = tc_data.env.get("REAL_NINJA", "")
         if real and (real.startswith("external/") or real.startswith("bazel-out/") or real.startswith("/")):
@@ -85,11 +91,26 @@ def _resolve_foreign_tool_bin(tc_data, bin_name):
                 return f.path
     return rel
 
-def _single_dir_path(target):
+def single_dir_path(target):
     if target == None:
         return ""
     files = target[DefaultInfo].files.to_list()
     return files[0].path if len(files) == 1 else ""
+
+def _common_dir(files):
+    if not files:
+        return ""
+    common = files[0].dirname.split("/")
+    for f in files[1:]:
+        parts = f.dirname.split("/")
+        n = min(len(common), len(parts))
+        i = 0
+        for j in range(n):
+            if common[j] != parts[j]:
+                break
+            i = j + 1
+        common = common[:i]
+    return "/".join(common)
 
 def run_native_spec(ctx, spec, use_rust = False, upstream_sha = ""):
     """Writes a typed JSON native build spec and invokes `//tools/tip native-build`."""
@@ -133,6 +154,12 @@ def run_native_spec(ctx, spec, use_rust = False, upstream_sha = ""):
         dep_targets.append(d)
     for d in dep_targets:
         input_sets.append(d[DefaultInfo].files)
+    post_src = getattr(ctx.attr, "post_install_src", None)
+    post_root = getattr(ctx.file, "post_install_root_file", None)
+    if post_src != None:
+        input_sets.append(post_src[DefaultInfo].files)
+    if post_root != None:
+        input_sets.append(depset([post_root]))
 
     tool_sets = [cc_toolchain.all_files]
     for t in tool_targets(cmake_tc.data) + tool_targets(ninja_tc.data):
@@ -167,20 +194,22 @@ def run_native_spec(ctx, spec, use_rust = False, upstream_sha = ""):
         "--cc=" + cc_bin,
         "--cxx=" + cxx_bin,
         "--ar=" + ar_bin,
-        "--cmake=" + _resolve_foreign_tool_bin(cmake_tc.data, "cmake"),
-        "--ninja=" + _resolve_foreign_tool_bin(ninja_tc.data, "ninja"),
+        "--cmake=" + resolve_foreign_tool_bin(cmake_tc.data, "cmake"),
+        "--ninja=" + resolve_foreign_tool_bin(ninja_tc.data, "ninja"),
         "--release=" + TIP_RELEASE,
         "--rev=" + TIP_BUILD_REV,
     ]
     if extra_out != None:
         args.append("--extra-out=" + extra_out.path)
+    if post_root != None:
+        args.append("--post-install-src=" + post_root.dirname)
     if upstream_sha:
         args.append("--upstream-sha=" + upstream_sha)
-    host_tool_path = _single_dir_path(host_tool)
+    host_tool_path = single_dir_path(host_tool)
     if host_tool_path:
         args.append("--host-tool=" + host_tool_path)
     for d in dep_targets:
-        dep_dir_path = _single_dir_path(d)
+        dep_dir_path = single_dir_path(d)
         if not dep_dir_path:
             fail("dep_dir/dep_dirs entry %s must produce a single directory" % d.label)
         args.append("--dep-dir=" + dep_dir_path)
@@ -188,8 +217,21 @@ def run_native_spec(ctx, spec, use_rust = False, upstream_sha = ""):
         args.append("--boot-jdk=" + boot_jdk_root.dirname)
     if meson_py != None:
         args.append("--meson=" + meson_py.path)
+    extra_tools = getattr(ctx.attr, "extra_tools", [])
+    tool_providers = [t[DefaultInfo].files_to_run for t in extra_tools]
     if rust_root:
         args.append("--rust-root=" + rust_root)
+    for t in extra_tools:
+        exe = t[DefaultInfo].files_to_run.executable
+        if exe == None:
+            fail("extra_tools entry %s must be an executable target" % t.label)
+        args.append("--tool-bin=" + exe.path)
+    for t, name in getattr(ctx.attr, "tool_data", {}).items():
+        files = t[DefaultInfo].files.to_list()
+        if not files:
+            fail("tool_data entry %s produced no files" % t.label)
+        tool_sets.append(t[DefaultInfo].files)
+        args.append("--tool-dir=%s=%s" % (name, _common_dir(files)))
     if TIP_NATIVE_CACHE:
         args.append("--cache-dir=" + TIP_NATIVE_CACHE)
 
@@ -203,7 +245,7 @@ def run_native_spec(ctx, spec, use_rust = False, upstream_sha = ""):
         executable = ctx.executable._tip,
         arguments = args,
         inputs = depset(transitive = input_sets),
-        tools = depset(transitive = tool_sets),
+        tools = [depset(transitive = tool_sets)] + tool_providers,
         outputs = outputs,
         use_default_shell_env = True,
         execution_requirements = exec_reqs,
@@ -214,3 +256,40 @@ def run_native_spec(ctx, spec, use_rust = False, upstream_sha = ""):
     if extra_out != None:
         providers.append(OutputGroupInfo(extra = depset([extra_out])))
     return providers
+
+def _stage_dep_files_impl(ctx):
+    input_sets = []
+    args = ["stage-deps"]
+    for d in ctx.attr.dep_dirs:
+        p = single_dir_path(d)
+        if not p:
+            fail("stage_dep_files: dep_dirs entry %s must produce a single directory" % d.label)
+        args.append("--dep-dir=" + p)
+        input_sets.append(d[DefaultInfo].files)
+    outs = []
+    for spec_src, dst_rel in sorted(ctx.attr.files.items()):
+        out_f = ctx.actions.declare_file(ctx.label.name + "/" + dst_rel)
+        args.append("--map=%s=%s" % (spec_src, out_f.path))
+        outs.append(out_f)
+    ctx.actions.run(
+        executable = ctx.executable._tip,
+        arguments = args,
+        inputs = depset(transitive = input_sets),
+        outputs = outs,
+        mnemonic = "StageDepFiles",
+        progress_message = "Staging dependency files for %{label}",
+    )
+    return [DefaultInfo(files = depset(outs))]
+
+_stage_dep_files = rule(
+    implementation = _stage_dep_files_impl,
+    attrs = {
+        "dep_dirs": attr.label_list(mandatory = True),
+        "files": attr.string_dict(mandatory = True),
+        "_tip": attr.label(default = "//tools/tip", executable = True, cfg = "exec"),
+    },
+)
+
+def stage_dep_files(name, **kwargs):
+    """Manual-tagged rule staging explicit files from dep_dirs via //tools/tip stage-deps."""
+    _stage_dep_files(name = name, **manual_tags(kwargs))

@@ -1,4 +1,14 @@
 {
+  "bw_web_builds": {
+    "repo": "dani-garcia/bw_web_builds",
+    "tag": "v2026.11.5",
+    "tag_pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
+    "version": "2026.11.5",
+    "asset_pattern": "^bw_web_v[0-9]+\\.[0-9]+\\.[0-9]+\\.tar\\.gz$",
+    "url": "https://github.com/dani-garcia/bw_web_builds/releases/download/v2026.11.5/bw_web_v2026.11.5.tar.gz",
+    "strip_prefix": "",
+    "sha256": "fe02e89015cc97632db06f9f785c189dc421f021f4cbfc9749ef0162ca52c99d"
+  },
   "curl": {
     "repo": "curl/curl",
     "tag": "curl-8_24_0",
@@ -57,6 +67,15 @@
     "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz",
     "strip_prefix": "openssl-3.5.10",
     "sha256": "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
+  },
+  "pgvector": {
+    "repo": "pgvector/pgvector",
+    "tag": "v1.0.0",
+    "tag_pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
+    "version": "1.0.0",
+    "url": "https://github.com/pgvector/pgvector/archive/refs/tags/v1.0.0.tar.gz",
+    "strip_prefix": "pgvector-1.0.0",
+    "sha256": "4c51677b5620bce4544f06b34e354805ce05662be58927ae6119ce54c4d15952"
   },
   "wasi_sdk": {
     "repo": "WebAssembly/wasi-sdk",

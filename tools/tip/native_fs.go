@@ -180,3 +180,28 @@ func expandTokens(s string, tokens map[string]string) (string, error) {
 	}
 	return out, nil
 }
+
+func envLookup(env []string, key string) string {
+	prefix := key + "="
+	for i := len(env) - 1; i >= 0; i-- {
+		if strings.HasPrefix(env[i], prefix) {
+			return env[i][len(prefix):]
+		}
+	}
+	return ""
+}
+
+func prependEnvSpace(env []string, key, prefix string) []string {
+	if cur := strings.TrimSpace(envLookup(env, key)); cur != "" {
+		return withEnvOverride(env, key, prefix+" "+cur)
+	}
+	return withEnvOverride(env, key, prefix)
+}
+
+func prependEnvList(env []string, key string, items []string) []string {
+	val := strings.Join(items, string(os.PathListSeparator))
+	if cur := envLookup(env, key); cur != "" {
+		val += string(os.PathListSeparator) + cur
+	}
+	return withEnvOverride(env, key, val)
+}

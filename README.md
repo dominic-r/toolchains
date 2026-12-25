@@ -10,8 +10,8 @@ Licensed under the [Apache License 2.0](LICENSE).
 ## What this builds
 
 - **Compilers & runtimes:** `go`, `rust`, `llvm` (`clang`/`lld`/runtimes, shared with `zig`), `zig`, `node`, `python`, `jdk` (OpenJDK 25u)
-- **Proto, math & WASM libraries:** `buf`, `git`, `protoc`, `mpfr` (`gmp` + `mpfr`), `lean`, `quickjs` (`wasi/wasm32`), `tesseract` (`wasi/wasm32`), `pgbouncer`
-- **Build, web & ops tooling:** `bazelisk`, `pnpm`, `rcodesign`, `esbuild`, `oxlint`, `swc`, `typst`, `caddy`, `restic`, `tailscale`, `pebble`, `victoriametrics`, `victorialogs`, `zoekt`, `copybara`
+- **Proto, math & WASM libraries:** `buf`, `git`, `protoc`, `mpfr` (`gmp` + `mpfr`), `lean`, `quickjs` (`wasi/wasm32`), `tesseract` (`wasi/wasm32`), `pgbouncer`, `postgres` (with `pgvector`)
+- **Build, web & ops tooling:** `age`, `bazelisk`, `busybox`, `pnpm`, `rcodesign`, `esbuild`, `oxlint`, `swc`, `typst`, `caddy`, `restic`, `tailscale`, `pebble`, `vaultwarden`, `victoriametrics`, `victorialogs`, `zoekt`, `copybara`
 
 ## Building
 

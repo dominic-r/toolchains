@@ -1,0 +1,74 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_busybox//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("//bazel:make.bzl", "make_toolchain_build")
+
+exports_files([
+    "lld.patch",
+    "upstream.BUILD",
+])
+
+make_toolchain_build(
+    name = "busybox_build",
+    srcs = "@upstream_busybox//:srcs",
+    bin_symlinks = {
+        "sh": "busybox",
+    },
+    install_bins = {
+        "busybox": "bin/busybox",
+    },
+    kconfig_overrides = {
+        "CONFIG_PAM": "n",
+        "CONFIG_SELINUX": "n",
+        "CONFIG_SHA1_HWACCEL": "n",
+        "CONFIG_SHA256_HWACCEL": "n",
+        "CONFIG_TC": "n",
+        "CONFIG_USE_BB_CRYPT": "y",
+    },
+    make_targets = ["busybox"],
+    make_vars = {
+        "AR": "{AR}",
+        "CC": "{CC}",
+        "HOSTCC": "{CC}",
+        "SKIP_STRIP": "y",
+    },
+    mnemonic = "BusyBoxBuild",
+    out_dir = "busybox",
+    pre_make_targets = ["defconfig"],
+    prefix_var = "",
+    root_file = "@upstream_busybox//:LICENSE",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+    use_toolchain_cc = True,
+)
+
+pkg_files(
+    name = "tree",
+    srcs = [":busybox_build"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "busybox",
+    srcs = [":tree"],
+    check = {"glibc": "2.41"},
+    check_dirs = ["busybox/bin"],
+    manifest_prefix = "busybox",
+    package_dir = "",
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":linux_amd64",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"file": "bin/busybox"},
+        {"run": ["bin/busybox", "--help"], "contains": "BusyBox"},
+        {"run": ["bin/busybox", "sh", "-c", "echo ok"], "stdout": "ok"},
+        {"run": ["bin/busybox", "awk", "BEGIN{print \"ok\"}"], "stdout": "ok"},
+    ],
+)

@@ -23,11 +23,13 @@ type nativeSpec struct {
 	Env            map[string]string `json:"env,omitempty"`
 
 	// Make driver fields.
-	PrefixVar     string            `json:"prefix_var,omitempty"`
-	MakeVars      map[string]string `json:"make_vars,omitempty"`
-	MakeTargets   []string          `json:"make_targets,omitempty"`
-	Rpaths        []string          `json:"rpaths,omitempty"`
-	EnableRustVar string            `json:"enable_rust_var,omitempty"`
+	PrefixVar        string            `json:"prefix_var,omitempty"`
+	PreMakeTargets   []string          `json:"pre_make_targets,omitempty"`
+	KconfigOverrides map[string]string `json:"kconfig_overrides,omitempty"`
+	MakeVars         map[string]string `json:"make_vars,omitempty"`
+	MakeTargets      []string          `json:"make_targets,omitempty"`
+	Rpaths           []string          `json:"rpaths,omitempty"`
+	EnableRustVar    string            `json:"enable_rust_var,omitempty"`
 
 	// Meson + Ninja driver fields.
 	MesonOptions map[string]string `json:"meson_options,omitempty"`
@@ -56,8 +58,10 @@ type nativeSpec struct {
 	ConfigureFlags       []string          `json:"configure_flags,omitempty"`
 	BootJDKFlag          string            `json:"boot_jdk_flag,omitempty"`
 	MakeJobsVar          string            `json:"make_jobs_var,omitempty"`
-	InstallTargets       []string          `json:"install_targets,omitempty"`
-	InstallBins          map[string]string `json:"install_bins,omitempty"`
+	InstallTargets         []string          `json:"install_targets,omitempty"`
+	PostInstallMakeVars    map[string]string `json:"post_install_make_vars,omitempty"`
+	PostInstallMakeTargets []string          `json:"post_install_make_targets,omitempty"`
+	InstallBins            map[string]string `json:"install_bins,omitempty"`
 	StageDepFiles        map[string]string `json:"stage_dep_files,omitempty"`
 	OpenSSLFIPSInstall   bool              `json:"openssl_fips_install,omitempty"`
 	OutputSubdir         string            `json:"output_subdir,omitempty"`
@@ -87,11 +91,11 @@ type nativeSpec struct {
 }
 
 type nativeEnv struct {
-	src, out, extraOut               string
+	src, out, extraOut, postInstallSrc string
 	cmake, ninja, meson, cc, cxx, ar string
 	release, rev, upstreamSHA        string
-	hostTool, bootJDK                string
-	depDirs                          []string
+	hostTool, bootJDK                  string
+	depDirs, toolBins, toolDirs        []string
 	rustRoot, cacheDir               string
 	work, stage, stageExtra          string
 	jobs                             string
@@ -115,6 +119,7 @@ func runNativeBuild(args []string) int {
 	src := fl.String("src", "", "upstream source root directory")
 	out := fl.String("out", "", "primary output directory")
 	extraOut := fl.String("extra-out", "", "optional secondary output directory")
+	postInstallSrc := fl.String("post-install-src", "", "optional post-install extension source directory")
 	cmakeBin := fl.String("cmake", "", "cmake executable path")
 	ninjaBin := fl.String("ninja", "", "ninja executable path")
 	mesonPy := fl.String("meson", "", "optional meson.py entry point path")
@@ -125,8 +130,10 @@ func runNativeBuild(args []string) int {
 	rev := fl.String("rev", "", "monorepo revision stamp")
 	upstreamSHA := fl.String("upstream-sha", "", "optional 40-char upstream commit SHA")
 	hostTool := fl.String("host-tool", "", "optional host tool directory")
-	var depDirs multiStringFlag
+	var depDirs, toolBins, toolDirs multiStringFlag
 	fl.Var(&depDirs, "dep-dir", "optional dependency prefix directory (repeatable)")
+	fl.Var(&toolBins, "tool-bin", "optional host tool executable path (repeatable)")
+	fl.Var(&toolDirs, "tool-dir", "optional named tool data dir 'name=path' (repeatable)")
 	bootJDK := fl.String("boot-jdk", "", "optional bootstrap JDK directory")
 	rustRoot := fl.String("rust-root", "", "optional self-hosted Rust sysroot")
 	cacheDir := fl.String("cache-dir", "", "optional native cache directory")
@@ -142,8 +149,8 @@ func runNativeBuild(args []string) int {
 		return 1
 	}
 	nc, err := newNativeEnv(
-		*src, *out, *extraOut, *cmakeBin, *ninjaBin, *mesonPy, *ccBin, *cxxBin, *arBin,
-		*release, *rev, *upstreamSHA, *hostTool, depDirs, *bootJDK, *rustRoot, *cacheDir,
+		*src, *out, *extraOut, *postInstallSrc, *cmakeBin, *ninjaBin, *mesonPy, *ccBin, *cxxBin, *arBin,
+		*release, *rev, *upstreamSHA, *hostTool, depDirs, toolBins, toolDirs, *bootJDK, *rustRoot, *cacheDir,
 	)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "tip native-build:", err)
@@ -175,8 +182,8 @@ func readNativeSpec(path string) (*nativeSpec, error) {
 }
 
 func newNativeEnv(
-	src, out, extraOut, cmakeBin, ninjaBin, mesonPy, ccBin, cxxBin, arBin,
-	release, rev, upstreamSHA, hostTool string, depDirs []string, bootJDK, rustRoot, cacheDir string,
+	src, out, extraOut, postInstallSrc, cmakeBin, ninjaBin, mesonPy, ccBin, cxxBin, arBin,
+	release, rev, upstreamSHA, hostTool string, depDirs, toolBins, toolDirs []string, bootJDK, rustRoot, cacheDir string,
 ) (*nativeEnv, error) {
 	absOpt := func(p string) (string, error) {
 		if p == "" {
@@ -200,7 +207,7 @@ func newNativeEnv(
 		dst *string
 		raw string
 	}{
-		{&nc.src, src}, {&nc.out, out}, {&nc.extraOut, extraOut},
+		{&nc.src, src}, {&nc.out, out}, {&nc.extraOut, extraOut}, {&nc.postInstallSrc, postInstallSrc},
 		{&nc.meson, mesonPy}, {&nc.cxx, cxxBin}, {&nc.ar, arBin}, {&nc.hostTool, hostTool},
 		{&nc.bootJDK, bootJDK}, {&nc.rustRoot, rustRoot},
 		{&nc.cacheDir, cacheDir},
@@ -210,13 +217,29 @@ func newNativeEnv(
 		}
 	}
 	for _, d := range depDirs {
-		abs, aerr := absOpt(d)
+		if abs, aerr := absOpt(d); aerr != nil {
+			return nil, aerr
+		} else if abs != "" {
+			nc.depDirs = append(nc.depDirs, abs)
+		}
+	}
+	for _, tb := range toolBins {
+		if abs, aerr := absOpt(tb); aerr != nil {
+			return nil, aerr
+		} else if abs != "" {
+			nc.toolBins = append(nc.toolBins, abs)
+		}
+	}
+	for _, td := range toolDirs {
+		name, p, ok := strings.Cut(td, "=")
+		if !ok || name == "" || p == "" {
+			return nil, fmt.Errorf("invalid --tool-dir %q", td)
+		}
+		abs, aerr := filepath.Abs(p)
 		if aerr != nil {
 			return nil, aerr
 		}
-		if abs != "" {
-			nc.depDirs = append(nc.depDirs, abs)
-		}
+		nc.toolDirs = append(nc.toolDirs, name+"="+abs)
 	}
 	if nc.work, err = os.MkdirTemp("", "d5-native-"); err != nil {
 		return nil, err
@@ -359,7 +382,7 @@ func (nc *nativeEnv) execute(spec *nativeSpec) error {
 }
 
 func (nc *nativeEnv) depTokens() (map[string]string, error) {
-	tokens := make(map[string]string, len(nc.depDirs))
+	tokens := make(map[string]string, len(nc.depDirs)+len(nc.toolBins))
 	for _, d := range nc.depDirs {
 		key := "{DEP:" + filepath.Base(d) + "}"
 		if prev, dup := tokens[key]; dup {
@@ -367,11 +390,25 @@ func (nc *nativeEnv) depTokens() (map[string]string, error) {
 		}
 		tokens[key] = d
 	}
+	for _, tb := range nc.toolBins {
+		key := "{TOOL:" + filepath.Base(tb) + "}"
+		if prev, dup := tokens[key]; dup {
+			return nil, fmt.Errorf("duplicate tool_bins basename %q (%s and %s)", filepath.Base(tb), prev, tb)
+		}
+		tokens[key] = tb
+	}
+	for _, td := range nc.toolDirs {
+		name, abs, _ := strings.Cut(td, "=")
+		tokens["{TOOL_DIR:"+name+"}"] = abs
+	}
 	return tokens, nil
 }
 
 func (nc *nativeEnv) applyBuildEnv(spec *nativeSpec, tokens map[string]string, includeDepFlags bool) error {
 	env := append([]string(nil), nc.env...)
+	for _, tb := range nc.toolBins {
+		env = prependPath(env, filepath.Dir(tb))
+	}
 	if includeDepFlags && len(nc.depDirs) > 0 {
 		var cppFlags, ldFlags, pkgConfig []string
 		for _, d := range nc.depDirs {
@@ -423,31 +460,6 @@ func (nc *nativeEnv) applyBuildEnv(spec *nativeSpec, tokens map[string]string, i
 	}
 	nc.env = env
 	return nil
-}
-
-func envLookup(env []string, key string) string {
-	prefix := key + "="
-	for i := len(env) - 1; i >= 0; i-- {
-		if strings.HasPrefix(env[i], prefix) {
-			return env[i][len(prefix):]
-		}
-	}
-	return ""
-}
-
-func prependEnvSpace(env []string, key, prefix string) []string {
-	if cur := strings.TrimSpace(envLookup(env, key)); cur != "" {
-		return withEnvOverride(env, key, prefix+" "+cur)
-	}
-	return withEnvOverride(env, key, prefix)
-}
-
-func prependEnvList(env []string, key string, items []string) []string {
-	val := strings.Join(items, string(os.PathListSeparator))
-	if cur := envLookup(env, key); cur != "" {
-		val += string(os.PathListSeparator) + cur
-	}
-	return withEnvOverride(env, key, val)
 }
 
 func (nc *nativeEnv) runCmd(dir string, extraEnv []string, name string, args ...string) error {

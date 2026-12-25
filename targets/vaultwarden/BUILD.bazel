@@ -1,0 +1,132 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
+load("@upstream_vaultwarden//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke", "tip_version")
+load("//bazel:native.bzl", "stage_dep_files")
+load("//bazel:rust.bzl", "tip_cargo_binary")
+
+exports_files(["upstream.BUILD"])
+
+tip_cargo_binary(
+    name = "vaultwarden_bin",
+    srcs = "@upstream_vaultwarden//:srcs",
+    bins = ["vaultwarden"],
+    cargo_flags = [
+        "--features",
+        "sqlite,postgresql",
+    ],
+    cargo_toml = "@upstream_vaultwarden//:Cargo.toml",
+    dep_dirs = [
+        "//targets/postgres:postgres_build",
+        "//targets/libs:openssl_static",
+        "//targets/libs:zlib_static",
+    ],
+    env = {
+        "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "16",
+        "CARGO_PROFILE_RELEASE_LTO": "thin",
+        "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS": "-C link-arg=-Wl,--start-group -C link-arg={DEP:postgres}/lib/libpgcommon_shlib.a -C link-arg={DEP:postgres}/lib/libpgport_shlib.a -C link-arg={DEP:openssl}/lib/libssl.a -C link-arg={DEP:openssl}/lib/libcrypto.a -C link-arg=-Wl,--end-group",
+        "OPENSSL_DIR": "{DEP:openssl}",
+        "OPENSSL_NO_VENDOR": "1",
+        "OPENSSL_STATIC": "1",
+        "PKG_CONFIG_ALL_STATIC": "1",
+        "PQ_LIB_STATIC": "1",
+        "VW_VERSION": "{TIP_VERSION}",
+    },
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+    use_toolchain_cc = True,
+    version = tip_version("vaultwarden"),
+)
+
+stage_dep_files(
+    name = "fips_lib_files",
+    dep_dirs = ["//targets/libs:openssl_static"],
+    files = {
+        "openssl:lib/ossl-modules/fips.so": "lib/ossl-modules/fips.so",
+    },
+)
+
+stage_dep_files(
+    name = "fips_conf_files",
+    dep_dirs = ["//targets/libs:openssl_static"],
+    files = {
+        "openssl:ssl/fipsmodule.cnf": "ssl/fipsmodule.cnf",
+        "openssl:ssl/openssl-fips.cnf": "ssl/openssl-fips.cnf",
+    },
+)
+
+pkg_files(
+    name = "bin",
+    srcs = [":vaultwarden_bin"],
+    attributes = pkg_attributes(mode = "0755"),
+    prefix = "vaultwarden/bin",
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "fips_lib",
+    srcs = [":fips_lib_files"],
+    attributes = pkg_attributes(mode = "0755"),
+    prefix = "vaultwarden",
+    strip_prefix = strip_prefix.from_pkg("fips_lib_files"),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "fips_conf",
+    srcs = [":fips_conf_files"],
+    attributes = pkg_attributes(mode = "0644"),
+    prefix = "vaultwarden",
+    strip_prefix = strip_prefix.from_pkg("fips_conf_files"),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "web_vault",
+    srcs = ["@bw_web_builds_src//:srcs"],
+    attributes = pkg_attributes(mode = "0644"),
+    prefix = "vaultwarden",
+    strip_prefix = strip_prefix.from_root(),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "root",
+    srcs = ["@upstream_vaultwarden//:licenses"],
+    attributes = pkg_attributes(mode = "0644"),
+    prefix = "vaultwarden",
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "vaultwarden",
+    srcs = [
+        ":bin",
+        ":fips_lib",
+        ":fips_conf",
+        ":web_vault",
+        ":root",
+    ],
+    check = {"glibc": "2.41"},
+    check_dirs = [
+        "vaultwarden/bin",
+        "vaultwarden/lib/ossl-modules",
+    ],
+    manifest_prefix = "vaultwarden",
+    package_dir = "",
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":linux_amd64",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"file": "web-vault/index.html"},
+        {"file": "lib/ossl-modules/fips.so"},
+        {"file": "ssl/fipsmodule.cnf"},
+        {"file": "ssl/openssl-fips.cnf"},
+        {"run": ["bin/vaultwarden", "--version"], "contains": "Vaultwarden"},
+    ],
+)

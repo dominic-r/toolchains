@@ -268,3 +268,74 @@ func TestRelocatePkgConfigFiles(t *testing.T) {
 		t.Errorf("openssl.pc = %q, want %q", got, want)
 	}
 }
+
+func TestApplyKconfigOverrides(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, ".config")
+	writeFiles(t, dir, map[string]string{
+		".config": "CONFIG_TC=y\n# CONFIG_FOO is not set\nCONFIG_KEEP=y\n",
+	})
+	if err := applyKconfigOverrides(cfgPath, map[string]string{
+		"CONFIG_TC":  "n",
+		"CONFIG_FOO": "y",
+		"CONFIG_NEW": "y",
+	}); err != nil {
+		t.Fatalf("applyKconfigOverrides: %v", err)
+	}
+	got, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"# CONFIG_TC is not set", "CONFIG_FOO=y", "CONFIG_KEEP=y", "CONFIG_NEW=y"} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf(".config missing %q:\n%s", want, got)
+		}
+	}
+}
+
+func TestExecStageDepsAndBuildCargoEnv(t *testing.T) {
+	root := t.TempDir()
+	ssl := filepath.Join(root, "openssl")
+	pg := filepath.Join(root, "postgres")
+	writeFiles(t, root, map[string]string{
+		"openssl/lib/ossl-modules/fips.so": "elf",
+		"openssl/ssl/openssl-fips.cnf":     "fips",
+		"openssl/lib/pkgconfig/libssl.pc":  "Name: libssl\n",
+		"postgres/lib/pkgconfig/libpq.pc":  "Name: libpq\n",
+	})
+	if err := os.Chmod(filepath.Join(ssl, "lib/ossl-modules/fips.so"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outFips := filepath.Join(root, "out", "fips.so")
+	outCnf := filepath.Join(root, "out", "openssl-fips.cnf")
+	if err := execStageDeps([]string{ssl}, []string{
+		"openssl:lib/ossl-modules/fips.so=" + outFips,
+		"openssl:ssl/openssl-fips.cnf=" + outCnf,
+	}); err != nil {
+		t.Fatalf("execStageDeps: %v", err)
+	}
+	if fi, err := os.Stat(outFips); err != nil || fi.Mode().Perm() != 0o755 {
+		t.Errorf("outFips mode = %v, %v", fi, err)
+	}
+	if data, err := os.ReadFile(outCnf); err != nil || string(data) != "fips" {
+		t.Errorf("outCnf = %q, %v", data, err)
+	}
+	env, err := buildCargoEnv(cargoBuildOpts{
+		depDirs:  []string{pg, ssl},
+		envPairs: []string{"OPENSSL_DIR={DEP:openssl}", "VW_VERSION={TIP_VERSION}"},
+		version:  "vaultwarden-v1.38.0-d5.20261225.1",
+		release:  "r20261225.1",
+	}, root)
+	if err != nil {
+		t.Fatalf("buildCargoEnv: %v", err)
+	}
+	if got := envLookup(env, "OPENSSL_DIR"); got != ssl {
+		t.Errorf("OPENSSL_DIR = %q, want %q", got, ssl)
+	}
+	if got := envLookup(env, "VW_VERSION"); got != "vaultwarden-v1.38.0-d5.20261225.1" {
+		t.Errorf("VW_VERSION = %q", got)
+	}
+	if got := envLookup(env, "PKG_CONFIG_PATH"); !strings.Contains(got, filepath.Join(pg, "lib", "pkgconfig")) || !strings.Contains(got, filepath.Join(ssl, "lib", "pkgconfig")) {
+		t.Errorf("PKG_CONFIG_PATH = %q", got)
+	}
+}

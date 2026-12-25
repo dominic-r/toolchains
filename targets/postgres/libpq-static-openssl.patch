@@ -1,0 +1,16 @@
+--- a/src/interfaces/libpq/Makefile
++++ b/src/interfaces/libpq/Makefile
+@@ -140,12 +140,6 @@
+ # Also skip the test on platforms where libpq infrastructure may be provided
+ # by statically-linked libraries, as we can't expect them to honor this
+ # coding rule.
++# Statically-linked OpenSSL (libcrypto.a) introduces atexit/exit references.
+ libpq-refs-stamp: $(shlib)
+-ifneq ($(enable_coverage), yes)
+-ifeq (,$(filter solaris,$(PORTNAME)))
+-	@if nm -A -u $< 2>/dev/null | grep -v -e __cxa_atexit -e __tsan_func_exit | grep exit; then \
+-		echo 'libpq must not be calling any function which invokes exit'; exit 1; \
+-	fi
+-endif
+-endif
+ 	touch $@

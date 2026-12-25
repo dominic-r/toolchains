@@ -28,6 +28,8 @@ func main() {
 		os.Exit(runCargoBuild(os.Args[2:]))
 	case "native-build":
 		os.Exit(runNativeBuild(os.Args[2:]))
+	case "stage-deps":
+		os.Exit(runStageDeps(os.Args[2:]))
 	case "smoke":
 		os.Exit(runSmoke(os.Args[2:]))
 	case "sign":

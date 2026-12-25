@@ -1,4 +1,11 @@
 {
+  "age": {
+    "repo": "FiloSottile/age",
+    "tag": "v1.4.0",
+    "tag_pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
+    "sha": "27282b6f4feedd127d810e21e119d1ca61fcbadb",
+    "sha256": "6b4f787304fa16252ac914c11a2ea9503420a596efcc4bc3628da3a574e2f009"
+  },
   "bazelisk": {
     "repo": "bazelbuild/bazelisk",
     "sha": "c79cd8f11a03c36b22a53e67f10aa3d1ff7c8528",
@@ -10,6 +17,16 @@
     "sha256": "266355a3bb7b6f43280bb0d0df149bd9fb0140ad2b3b2661cddd9ff81ff16ec7",
     "delete": [
       "private/pkg/storage/storagetesting/testdata/symlink_loop"
+    ]
+  },
+  "busybox": {
+    "repo": "mirror/busybox",
+    "tag": "1_36_1",
+    "tag_pattern": "^[0-9]+_[0-9]+_[0-9]+$",
+    "sha": "1a64f6a20aaf6ea4dbba68bbfa8cc1ab7e5c57c4",
+    "sha256": "076a7449075feea57afc2750b10a9ff5e95e93f782ad454404fedd10a27c2933",
+    "patches": [
+      "lld.patch"
     ]
   },
   "caddy": {
@@ -76,6 +93,16 @@
     "sha": "2b429dfe1d9c26aae2025040395f0711b2369c0e",
     "sha256": "09eb011400356f901dcb42ed6ecb53ec3e4f19e33582ac6660dca0fe7daeea65"
   },
+  "postgres": {
+    "repo": "postgres/postgres",
+    "tag": "REL_18_7",
+    "tag_pattern": "^REL_18_[0-9]+$",
+    "sha": "f5c41f6681c910b3f69951bf6fb97c6d74605d25",
+    "sha256": "0965aef2822a806df22d2994792f29e387eb4161e15a545ad6e2b94a4ecb79ed",
+    "patches": [
+      "libpq-static-openssl.patch"
+    ]
+  },
   "protoc": {
     "repo": "protocolbuffers/protobuf",
     "sha": "b79e03025205c47871f021088bc632c70af9512c",
@@ -130,6 +157,13 @@
     "repo": "typst/typst",
     "sha": "172df910adba27499c471d187b2b4461ea109828",
     "sha256": "bae55132ac1c626e7b2493856989787d7224f55f74157c2543fba47248a64429"
+  },
+  "vaultwarden": {
+    "repo": "dani-garcia/vaultwarden",
+    "tag": "1.38.0",
+    "tag_pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+    "sha": "d9c15a57f626348db121e48341e2a4c6b56b5547",
+    "sha256": "e17381070af20852b8a986c58e5e2c395cc6a7aa71cc923da4debe0e02cdeca2"
   },
   "victorialogs": {
     "repo": "VictoriaMetrics/VictoriaLogs",

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"flag"
 	"fmt"
 	"io/fs"
 	"os"
@@ -109,6 +110,80 @@ func relocatePkgConfigFiles(stage string) error {
 			if err := os.WriteFile(p, updated, 0o644); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+func runStageDeps(args []string) int {
+	fl := flag.NewFlagSet("stage-deps", flag.ContinueOnError)
+	var depDirs, mappings multiStringFlag
+	fl.Var(&depDirs, "dep-dir", "dependency prefix directory (repeatable)")
+	fl.Var(&mappings, "map", "file copy mapping '<dep>:<srcRel>=<dstPath>' (repeatable)")
+	if err := fl.Parse(args); err != nil {
+		return 2
+	}
+	if len(depDirs) == 0 || len(mappings) == 0 {
+		usage()
+	}
+	if err := execStageDeps(depDirs, mappings); err != nil {
+		fmt.Fprintln(os.Stderr, "tip stage-deps:", err)
+		return 1
+	}
+	return 0
+}
+
+func execStageDeps(depDirs, mappings []string) error {
+	byName := make(map[string]string, len(depDirs))
+	for _, d := range depDirs {
+		abs, err := filepath.Abs(d)
+		if err != nil {
+			return err
+		}
+		name := filepath.Base(abs)
+		if prev, dup := byName[name]; dup {
+			return fmt.Errorf("duplicate dep-dir basename %q (%s and %s)", name, prev, abs)
+		}
+		byName[name] = abs
+	}
+	for _, m := range mappings {
+		specSrc, dstPath, ok := strings.Cut(m, "=")
+		if !ok || specSrc == "" || dstPath == "" {
+			return fmt.Errorf("stage-deps: mapping %q must have format '<dep>:<srcRel>=<dst>'", m)
+		}
+		depName, srcRel, ok := strings.Cut(specSrc, ":")
+		if !ok || depName == "" {
+			return fmt.Errorf("stage-deps: source %q must have format '<dep>:<srcRel>'", specSrc)
+		}
+		depRoot, exists := byName[depName]
+		if !exists {
+			return fmt.Errorf("stage-deps: unknown dep %q in %q", depName, m)
+		}
+		if err := validateRelPath("stage-deps source", srcRel); err != nil {
+			return err
+		}
+		fullSrc := filepath.Join(depRoot, srcRel)
+		realSrc, err := filepath.EvalSymlinks(fullSrc)
+		if err != nil {
+			return err
+		}
+		if isForbiddenSymlinkTarget(realSrc) {
+			return fmt.Errorf("stage-deps: %s resolves to forbidden host path %s", fullSrc, realSrc)
+		}
+		fi, err := os.Stat(realSrc)
+		if err != nil {
+			return err
+		}
+		mode := fs.FileMode(0o644)
+		if fi.Mode().Perm()&0o111 != 0 {
+			mode = 0o755
+		}
+		absDst, err := filepath.Abs(dstPath)
+		if err != nil {
+			return err
+		}
+		if err := installFile(realSrc, absDst, mode); err != nil {
+			return err
 		}
 	}
 	return nil

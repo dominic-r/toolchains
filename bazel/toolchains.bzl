@@ -222,7 +222,7 @@ _wasi_sdk_repo = repository_rule(
 )
 
 _BUILD_FILES = ["BUILD", "BUILD.bazel", "WORKSPACE", "WORKSPACE.bazel", "MODULE.bazel", "REPO.bazel"]
-_SOURCE_ARCHIVES = ("leptonica", "zlib", "openssl", "expat", "curl", "libevent", "meson")
+_SOURCE_ARCHIVES = ("bw_web_builds", "curl", "expat", "leptonica", "libevent", "meson", "openssl", "pgvector", "zlib")
 
 def _source_archive_impl(rctx):
     rctx.download_and_extract(
@@ -246,7 +246,7 @@ filegroup(
     srcs = glob(["**"], exclude = ["BUILD.bazel", "REPO.bazel"]),
 )
 
-exports_files(glob(["*"], exclude = ["BUILD.bazel", "REPO.bazel"]))
+exports_files(glob(["*"], exclude = ["BUILD.bazel", "REPO.bazel"], allow_empty = True))
 """)
 
 _source_archive_repo = repository_rule(

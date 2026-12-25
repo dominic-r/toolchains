@@ -1,0 +1,125 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_postgres//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("//bazel:autotools.bzl", "configure_make_toolchain_build")
+
+package(default_visibility = ["//targets:__subpackages__"])
+
+exports_files([
+    "libpq-static-openssl.patch",
+    "upstream.BUILD",
+])
+
+configure_make_toolchain_build(
+    name = "postgres_build",
+    srcs = "@upstream_postgres//:srcs",
+    configure_flags = [
+        "--with-ssl=openssl",
+        "--with-zlib",
+        "--with-includes={DEP:openssl}/include:{DEP:zlib}/include",
+        "--with-libraries={DEP:openssl}/lib:{DEP:zlib}/lib",
+        "--without-bonjour",
+        "--without-gssapi",
+        "--without-icu",
+        "--without-ldap",
+        "--without-libcurl",
+        "--without-liburing",
+        "--without-libxml",
+        "--without-libxslt",
+        "--without-llvm",
+        "--without-lz4",
+        "--without-pam",
+        "--without-perl",
+        "--without-python",
+        "--without-readline",
+        "--without-selinux",
+        "--without-systemd",
+        "--without-tcl",
+        "--without-zstd",
+    ],
+    dep_dirs = [
+        "//targets/libs:openssl_static",
+        "//targets/libs:zlib_static",
+    ],
+    env = {
+        "BISON": "{TOOL:bison}",
+        "BISON_PKGDATADIR": "{TOOL_DIR:bison_pkgdata}",
+        "FLEX": "{TOOL:flex}",
+        "M4": "{TOOL:m4}",
+    },
+    extra_tools = [
+        "@bison//:bison",
+        "@flex//:flex",
+        "@m4//:m4",
+    ],
+    tool_data = {
+        "@bison//:bison_pkgdata": "bison_pkgdata",
+    },
+    make_vars = {
+        "rpathdir": "$$ORIGIN/../lib",
+    },
+    mnemonic = "PostgresBuild",
+    out_dir = "postgres",
+    post_install_make_targets = ["install"],
+    post_install_make_vars = {
+        "OPTFLAGS": "-DDISABLE_DISPATCH",
+        "PG_CONFIG": "{STAGE}/bin/pg_config",
+    },
+    post_install_root_file = "@pgvector_src//:Makefile",
+    post_install_src = "@pgvector_src//:srcs",
+    root_file = "@upstream_postgres//:COPYRIGHT",
+    stage_dep_files = {
+        "openssl:lib/ossl-modules/fips.so": "lib/ossl-modules/fips.so",
+        "openssl:ssl/fipsmodule.cnf": "ssl/fipsmodule.cnf",
+        "openssl:ssl/openssl-fips.cnf": "ssl/openssl-fips.cnf",
+    },
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
+    use_toolchain_cc = True,
+)
+
+pkg_files(
+    name = "tree",
+    srcs = [":postgres_build"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "postgres",
+    srcs = [":tree"],
+    check = {"glibc": "2.41"},
+    check_dirs = [
+        "postgres/bin",
+        "postgres/lib",
+    ],
+    manifest_prefix = "postgres",
+    package_dir = "",
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":linux_amd64",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"file": "lib/postgresql/vector.so"},
+        {"file": "share/postgresql/extension/vector.control"},
+        {"file": "lib/ossl-modules/fips.so"},
+        {"file": "ssl/fipsmodule.cnf"},
+        {"file": "ssl/openssl-fips.cnf"},
+        {"run": ["bin/postgres", "--version"], "contains": "PostgreSQL) 18."},
+        {"run": ["bin/pg_dump", "--version"], "contains": "pg_dump (PostgreSQL) 18."},
+        {"run": ["bin/initdb", "--version"], "contains": "initdb (PostgreSQL) 18."},
+        {
+            "contains": "PostgreSQL) 18.",
+            "env": {
+                "OPENSSL_CONF": "{TREE}/ssl/openssl-fips.cnf",
+                "OPENSSL_MODULES": "{TREE}/lib/ossl-modules",
+            },
+            "run": ["bin/postgres", "--version"],
+        },
+    ],
+)
