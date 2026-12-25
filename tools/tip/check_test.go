@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	"debug/elf"
 	"encoding/binary"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -104,4 +106,52 @@ func fatArchive(t *testing.T, path string) []byte {
 	binary.BigEndian.PutUint32(hdr[20:], uint32(ar.Len()))
 	binary.BigEndian.PutUint32(hdr[24:], 12)
 	return append(hdr, ar.Bytes()...)
+}
+
+func TestElfCommentsSizeLimit(t *testing.T) {
+	// Build a minimal ELF64 relocatable object whose .comment section header declares size > maxCommentBytes.
+	shstrtab := []byte("\x00.shstrtab\x00.comment\x00")
+	const (
+		ehdrSize = 64
+		shdrSize = 64
+		shstrOff = ehdrSize
+	)
+	shoff := uint64(shstrOff + len(shstrtab))
+	shoff = (shoff + 7) &^ 7
+	buf := make([]byte, shoff+3*shdrSize)
+	copy(buf[0:4], "\x7fELF")
+	buf[4] = byte(elf.ELFCLASS64)
+	buf[5] = byte(elf.ELFDATA2LSB)
+	buf[6] = byte(elf.EV_CURRENT)
+	binary.LittleEndian.PutUint16(buf[16:18], uint16(elf.ET_REL))
+	binary.LittleEndian.PutUint16(buf[18:20], uint16(elf.EM_X86_64))
+	binary.LittleEndian.PutUint32(buf[20:24], uint32(elf.EV_CURRENT))
+	binary.LittleEndian.PutUint64(buf[40:48], shoff)
+	binary.LittleEndian.PutUint16(buf[52:54], ehdrSize)
+	binary.LittleEndian.PutUint16(buf[58:60], shdrSize)
+	binary.LittleEndian.PutUint16(buf[60:62], 3)
+	binary.LittleEndian.PutUint16(buf[62:64], 1)
+	copy(buf[shstrOff:], shstrtab)
+
+	// Section 1: .shstrtab
+	s1 := buf[shoff+shdrSize:]
+	binary.LittleEndian.PutUint32(s1[0:4], 1)
+	binary.LittleEndian.PutUint32(s1[4:8], uint32(elf.SHT_STRTAB))
+	binary.LittleEndian.PutUint64(s1[24:32], shstrOff)
+	binary.LittleEndian.PutUint64(s1[32:40], uint64(len(shstrtab)))
+
+	// Section 2: .comment with oversized header
+	s2 := buf[shoff+2*shdrSize:]
+	binary.LittleEndian.PutUint32(s2[0:4], 11)
+	binary.LittleEndian.PutUint32(s2[4:8], uint32(elf.SHT_PROGBITS))
+	binary.LittleEndian.PutUint64(s2[24:32], shstrOff)
+	binary.LittleEndian.PutUint64(s2[32:40], maxCommentBytes+1)
+
+	ef, err := elf.NewFile(bytes.NewReader(buf))
+	if err != nil {
+		t.Fatalf("elf.NewFile: %v", err)
+	}
+	if _, err := elfComments(ef); err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Errorf("elfComments(oversized) = %v; want size limit error", err)
+	}
 }

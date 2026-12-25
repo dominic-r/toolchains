@@ -251,14 +251,22 @@ func (c *checker) checkFile(path, name string) (bool, error) {
 	return false, nil
 }
 
+const maxCommentBytes = 1 << 20
+
 func elfComments(f *elf.File) ([]string, error) {
 	s := f.Section(".comment")
 	if s == nil {
 		return nil, nil
 	}
-	data, err := s.Data()
+	if s.Size > maxCommentBytes {
+		return nil, fmt.Errorf(".comment section size %d exceeds %d byte limit", s.Size, maxCommentBytes)
+	}
+	data, err := io.ReadAll(io.LimitReader(s.Open(), maxCommentBytes+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(data) > maxCommentBytes {
+		return nil, fmt.Errorf(".comment section exceeds %d byte limit", maxCommentBytes)
 	}
 	var out []string
 	for _, line := range strings.Split(string(data), "\x00") {
