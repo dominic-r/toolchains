@@ -53,6 +53,8 @@ func TestWasmInterface(t *testing.T) {
 		{"not wasm", []byte("\x7fELF\x02\x01\x01\x00"), "not a WebAssembly 1.0 module"},
 		{"truncated", module[:len(module)-3], "overruns the module"},
 		{"section longer than its contents", append(module[:len(module):len(module)], 0x07, 2, 0, 0), "ends at"},
+		{"export count exceeds section size", append([]byte("\x00asm\x01\x00\x00\x00"), 0x07, 2, 0x7f, 0x00, 0x00, 0x00, 0x00, 0x00), "exceeds"},
+		{"import count exceeds section size", append([]byte("\x00asm\x01\x00\x00\x00"), 0x02, 2, 0x7f, 0x00, 0x00, 0x00, 0x00, 0x00), "exceeds"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, _, err := wasmInterface(tc.module); err == nil || !strings.Contains(err.Error(), tc.want) {

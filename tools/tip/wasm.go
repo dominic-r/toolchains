@@ -128,24 +128,46 @@ func wasmInterface(module []byte) (exports, imports []string, err error) {
 		if size > uint64(len(r.b)-r.off) {
 			return nil, nil, fmt.Errorf("section %d at %d overruns the module", id, r.off)
 		}
+		sec := &wasmReader{b: r.b[r.off:end]}
+		r.off = end
 		switch id {
 		case wasmImportSection:
-			for n := r.uint(); n > 0 && r.err == nil; n-- {
-				imports = append(imports, r.name())
-				r.name()
-				r.importDesc()
+			n := sec.uint()
+			if sec.err != nil {
+				return nil, nil, sec.err
 			}
+			if n > uint64(len(sec.b)-sec.off) {
+				return nil, nil, fmt.Errorf("import section count %d exceeds %d remaining bytes", n, len(sec.b)-sec.off)
+			}
+			for ; n > 0 && sec.err == nil; n-- {
+				imports = append(imports, sec.name())
+				sec.name()
+				sec.importDesc()
+			}
+			if sec.err == nil && sec.off != len(sec.b) {
+				return nil, nil, fmt.Errorf("section %d ends at %d, not %d", id, sec.off, len(sec.b))
+			}
+			r.err = sec.err
 		case wasmExportSection:
-			for n := r.uint(); n > 0 && r.err == nil; n-- {
-				exports = append(exports, r.name())
-				r.byte()
-				r.uint()
+			n := sec.uint()
+			if sec.err != nil {
+				return nil, nil, sec.err
 			}
-		default:
-			r.off = end
+			if n > uint64(len(sec.b)-sec.off) {
+				return nil, nil, fmt.Errorf("export section count %d exceeds %d remaining bytes", n, len(sec.b)-sec.off)
+			}
+			for ; n > 0 && sec.err == nil; n-- {
+				exports = append(exports, sec.name())
+				sec.byte()
+				sec.uint()
+			}
+			if sec.err == nil && sec.off != len(sec.b) {
+				return nil, nil, fmt.Errorf("section %d ends at %d, not %d", id, sec.off, len(sec.b))
+			}
+			r.err = sec.err
 		}
-		if r.err == nil && r.off != end {
-			r.err = fmt.Errorf("section %d ends at %d, not %d", id, r.off, end)
+		if r.err != nil {
+			break
 		}
 	}
 	return exports, imports, r.err
