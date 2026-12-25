@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"debug/elf"
 	"debug/macho"
 	"encoding/binary"
@@ -15,21 +14,20 @@ import (
 
 const lcBuildVersion = 0x32
 
-func magic(r io.ReaderAt) string {
-	b := make([]byte, 8)
+func magic(r io.ReaderAt, buf *[8]byte) string {
+	b := buf[:]
 	if _, err := r.ReadAt(b, 0); err != nil {
 		return ""
 	}
 	switch {
-	case bytes.HasPrefix(b, []byte("\x7fELF")):
+	case b[0] == 0x7f && b[1] == 'E' && b[2] == 'L' && b[3] == 'F':
 		return "elf"
-	case bytes.HasPrefix(b, []byte{0xcf, 0xfa, 0xed, 0xfe}),
-		bytes.HasPrefix(b, []byte{0xce, 0xfa, 0xed, 0xfe}),
-		bytes.HasPrefix(b, []byte{0xca, 0xfe, 0xba, 0xbe}):
+	case (b[0] == 0xcf || b[0] == 0xce) && b[1] == 0xfa && b[2] == 0xed && b[3] == 0xfe,
+		b[0] == 0xca && b[1] == 0xfe && b[2] == 0xba && b[3] == 0xbe:
 		return "macho"
 	case string(b) == "!<arch>\n":
 		return "ar"
-	case bytes.HasPrefix(b, []byte("\x00asm")):
+	case b[0] == 0x00 && b[1] == 'a' && b[2] == 's' && b[3] == 'm':
 		return "wasm"
 	}
 	return ""
@@ -47,7 +45,7 @@ func (c *checker) checkMembers(name string, members []*io.SectionReader) error {
 	var comments, minos []string
 	isMacho := false
 	for _, m := range members {
-		switch magic(m) {
+		switch magic(m, &c.magicBuf) {
 		case "elf":
 			ef, err := elf.NewFile(m)
 			if err != nil {
@@ -77,8 +75,8 @@ func (c *checker) checkMembers(name string, members []*io.SectionReader) error {
 
 const maxFatArches = 64
 
-func fatArchives(r io.ReaderAt) (parts []*io.SectionReader, ok bool) {
-	hdr := make([]byte, 8)
+func fatArchives(r io.ReaderAt, buf *[8]byte) (parts []*io.SectionReader, ok bool) {
+	hdr := buf[:]
 	if _, err := r.ReadAt(hdr, 0); err != nil || binary.BigEndian.Uint32(hdr) != macho.MagicFat {
 		return nil, false
 	}
@@ -87,13 +85,13 @@ func fatArchives(r io.ReaderAt) (parts []*io.SectionReader, ok bool) {
 		return nil, false
 	}
 	parts = make([]*io.SectionReader, 0, n)
-	arch := make([]byte, 20)
+	var arch [20]byte
 	for i := range n {
-		if _, err := r.ReadAt(arch, 8+int64(i)*20); err != nil {
+		if _, err := r.ReadAt(arch[:], 8+int64(i)*20); err != nil {
 			return nil, false
 		}
 		s := io.NewSectionReader(r, int64(binary.BigEndian.Uint32(arch[8:])), int64(binary.BigEndian.Uint32(arch[12:])))
-		if magic(s) != "ar" {
+		if magic(s, buf) != "ar" {
 			return nil, false
 		}
 		parts = append(parts, s)

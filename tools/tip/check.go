@@ -70,6 +70,7 @@ type checker struct {
 	rules
 	shipped  map[string]bool
 	problems []string
+	magicBuf [8]byte
 }
 
 func (c *checker) fail(name, format string, args ...any) {
@@ -213,7 +214,7 @@ func (c *checker) checkFile(path, name string) (bool, error) {
 		return false, nil
 	}
 
-	switch magic(f) {
+	switch magic(f, &c.magicBuf) {
 	case "elf":
 		ef, err := elf.NewFile(f)
 		if err != nil {
@@ -226,7 +227,7 @@ func (c *checker) checkFile(path, name string) (bool, error) {
 		c.checkComments(name, comments)
 		return true, c.checkLinking(name, ef)
 	case "macho":
-		if parts, ok := fatArchives(f); ok {
+		if parts, ok := fatArchives(f, &c.magicBuf); ok {
 			var members []*io.SectionReader
 			for _, s := range parts {
 				m, err := arMembers(s, s.Size())

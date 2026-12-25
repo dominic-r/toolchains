@@ -155,3 +155,14 @@ func TestElfCommentsSizeLimit(t *testing.T) {
 		t.Errorf("elfComments(oversized) = %v; want size limit error", err)
 	}
 }
+
+func BenchmarkMagic(b *testing.B) {
+	r := bytes.NewReader([]byte("\x7fELF\x02\x01\x01\x00"))
+	var buf [8]byte
+	b.ReportAllocs()
+	for b.Loop() {
+		if got := magic(r, &buf); got != "elf" {
+			b.Fatalf("magic = %q", got)
+		}
+	}
+}
