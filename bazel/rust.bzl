@@ -5,7 +5,7 @@ load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolcha
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_foreign_cc//toolchains/native_tools:native_tools_toolchain.bzl", "tool_targets")
 load("@tip_env//:env.bzl", "TIP_BUILD_CL", "TIP_BUILD_REV", "TIP_NATIVE_CACHE", "TIP_RELEASE", "TIP_VERSION")
-load("@tip_rust//:info.bzl", "HAS_TIP_RUST")
+load("@tip_deps//:deps.bzl", "HAS_TIP_RUST")
 load("//bazel:native.bzl", "resolve_foreign_tool_bin", "single_dir_path")
 
 def _tip_cargo_binary_impl(ctx):
@@ -98,7 +98,7 @@ _tip_cargo_binary = rule(
             cfg = "exec",
         ),
         "_rust_tree": attr.label(
-            default = "@tip_rust//:tree",
+            default = "@tip_rust//:tree" if HAS_TIP_RUST else None,
             cfg = "exec",
         ),
         "_tip": attr.label(default = "//tools/tip", executable = True, cfg = "exec"),

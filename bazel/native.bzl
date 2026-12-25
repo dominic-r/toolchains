@@ -5,7 +5,7 @@ load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolcha
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_foreign_cc//toolchains/native_tools:native_tools_toolchain.bzl", "tool_targets")
 load("@tip_env//:env.bzl", "TIP_BUILD_REV", "TIP_NATIVE_CACHE", "TIP_RELEASE")
-load("@tip_rust//:info.bzl", "HAS_TIP_RUST")
+load("@tip_deps//:deps.bzl", "HAS_TIP_RUST")
 
 NATIVE_TOOLCHAINS = use_cc_toolchain() + [
     "@rules_foreign_cc//toolchains:cmake_toolchain",
@@ -58,7 +58,7 @@ def native_common_attrs(
             cfg = "exec",
         )
         attrs["_rust_tree"] = attr.label(
-            default = "@tip_rust//:tree",
+            default = "@tip_rust//:tree" if HAS_TIP_RUST else None,
             cfg = "exec",
         )
     if include_meson:

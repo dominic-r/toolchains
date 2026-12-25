@@ -125,6 +125,7 @@ _tip_rust_repo = repository_rule(
 
 def _tip_deps_impl(rctx):
     rctx.file("deps.bzl", "\n".join([
+        "HAS_TIP_RUST = %s" % ("True" if rctx.attr.has_tip_rust else "False"),
         "LEPTONICA_VER = %r" % rctx.attr.leptonica_ver,
         "WASI_SDK_TAG = %r" % rctx.attr.wasi_sdk_tag,
         "",
@@ -134,6 +135,7 @@ def _tip_deps_impl(rctx):
 _tip_deps_repo = repository_rule(
     implementation = _tip_deps_impl,
     attrs = {
+        "has_tip_rust": attr.bool(mandatory = True),
         "leptonica_ver": attr.string(mandatory = True),
         "wasi_sdk_tag": attr.string(mandatory = True),
     },
@@ -272,6 +274,7 @@ def _toolchains_impl(mctx):
     wasi = deps["wasi_sdk"]
     _tip_deps_repo(
         name = "tip_deps",
+        has_tip_rust = bool(rust_url and rust_sha),
         leptonica_ver = lep["version"],
         wasi_sdk_tag = wasi["tag"],
     )
