@@ -1,9 +1,110 @@
-"""Go builds with the pinned @tip_go, native Local SSD cache reuse on Spot, and Google-style CL stamping."""
+"""Go builds with the pinned @tip_go, native Local SSD cache reuse, and Google-style CL stamping."""
 
 load("@tip_env//:env.bzl", "TIP_BUILD_CL", "TIP_BUILD_REV", "TIP_NATIVE_CACHE")
 
 _GOOS = {"linux": "@platforms//os:linux"}
 _GOARCH = {"amd64": "@platforms//cpu:x86_64"}
+
+_GO_BUILD_SH = r"""set -euo pipefail
+GOROOT="$(cd "$1" && pwd)"
+SRC="$(cd "$2" && pwd)"
+GOOS="$3"
+GOARCH="$4"
+LDFLAGS="$5"
+CACHE_DIR="$6"
+mkdir -p "$(dirname "$7")"
+OUT="$(cd "$(dirname "$7")" && pwd)/$(basename "$7")"
+PKG="$8"
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/tip-go-build.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$WORK/src" "$WORK/home" "$WORK/gopath" "$WORK/tmp"
+cp -RL "$SRC/." "$WORK/src/"
+chmod -R u+w "$WORK/src"
+
+if [ -n "$CACHE_DIR" ]; then
+  mkdir -p "$CACHE_DIR/gocache" "$CACHE_DIR/gomodcache"
+  GOCACHE="$(cd "$CACHE_DIR/gocache" && pwd)"
+  GOMODCACHE="$(cd "$CACHE_DIR/gomodcache" && pwd)"
+else
+  mkdir -p "$WORK/gocache" "$WORK/gomodcache"
+  GOCACHE="$WORK/gocache"
+  GOMODCACHE="$WORK/gomodcache"
+fi
+
+export GOROOT GOOS GOARCH GOCACHE GOMODCACHE
+export GOTOOLCHAIN=local GOENV=off GOFLAGS=-modcacherw CGO_ENABLED=0
+export HOME="$WORK/home" GOPATH="$WORK/gopath" TMPDIR="$WORK/tmp"
+cd "$WORK/src"
+exec "$GOROOT/bin/go" build -trimpath "-ldflags=$LDFLAGS" -o "$OUT" "$PKG"
+"""
+
+_GO_MAKE_SH = r"""set -euo pipefail
+BOOTSTRAP="$(cd "$1" && pwd)"
+SRC="$(cd "$2" && pwd)"
+VERSION="$3"
+GOEXPERIMENT="$4"
+CL="$5"
+REV="$6"
+CACHE_DIR="$7"
+TARGET_GOOS="$8"
+TARGET_GOARCH="$9"
+mkdir -p "${10}"
+OUT="$(cd "${10}" && pwd)"
+
+cp -RL "$SRC/." "$OUT/"
+chmod -R u+w "$OUT"
+rm -f "$OUT/BUILD.bazel" "$OUT/BUILD" "$OUT/WORKSPACE" "$OUT/commit.bzl"
+
+if [ "$VERSION" = "go-dev" ]; then
+  N="$(sed -n 's/^const Version = \([0-9][0-9]*\)$/\1/p' "$OUT/src/internal/goversion/goversion.go" | head -n 1)"
+  [ -n "$N" ] || { echo "tip go-make: missing const Version in goversion.go" >&2; exit 1; }
+  VERSION="go1.${N}.99-d5.dev"
+fi
+printf '%s\n' "$VERSION" > "$OUT/VERSION"
+printf 'version=%s\ncl=%s\nrev=%s\n' "$VERSION" "$CL" "$REV" > "$OUT/D5_BUILD_STAMP"
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/tip-go-make.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$WORK/home" "$WORK/gopath" "$WORK/tmp"
+if [ -n "$CACHE_DIR" ]; then
+  mkdir -p "$CACHE_DIR/gocache" "$CACHE_DIR/gomodcache"
+  GOCACHE="$(cd "$CACHE_DIR/gocache" && pwd)"
+  GOMODCACHE="$(cd "$CACHE_DIR/gomodcache" && pwd)"
+else
+  mkdir -p "$WORK/gocache" "$WORK/gomodcache"
+  GOCACHE="$WORK/gocache"
+  GOMODCACHE="$WORK/gomodcache"
+fi
+
+export GOROOT="$OUT" GOROOT_BOOTSTRAP="$BOOTSTRAP" GOTOOLCHAIN=local GOENV=off GOFLAGS= CGO_ENABLED=0
+export GOCACHE GOMODCACHE HOME="$WORK/home" GOPATH="$WORK/gopath" TMPDIR="$WORK/tmp"
+export PATH="$OUT/bin:/usr/local/bin:/usr/bin:/bin"
+
+cd "$OUT/src"
+DIST="$OUT/src/cmd/dist/dist"
+GOROOT="$BOOTSTRAP" GO111MODULE=off GOOS= GOARCH= GOEXPERIMENT= GOWASM= \
+  "$BOOTSTRAP/bin/go" build -o "$DIST" ./cmd/dist
+GOEXPERIMENT="$GOEXPERIMENT" "$DIST" bootstrap -a
+rm -f "$DIST"
+"$OUT/bin/go" version
+
+HOST_GOOS="$("$OUT/bin/go" env GOHOSTOS)"
+HOST_GOARCH="$("$OUT/bin/go" env GOHOSTARCH)"
+PLATFORM="${TARGET_GOOS}_${TARGET_GOARCH}"
+if [ "$TARGET_GOOS" != "$HOST_GOOS" ] || [ "$TARGET_GOARCH" != "$HOST_GOARCH" ]; then
+  GOOS="$TARGET_GOOS" GOARCH="$TARGET_GOARCH" "$OUT/bin/go" install cmd
+  mv "$OUT/bin/$PLATFORM"/* "$OUT/bin/"
+fi
+for e in "$OUT/bin"/*_*; do
+  [ -e "$e" ] || continue
+  rm -rf "$e"
+done
+for e in "$OUT/pkg/tool"/*_*; do
+  [ -e "$e" ] || continue
+  if [ "$(basename "$e")" != "$PLATFORM" ]; then rm -rf "$e"; fi
+done
+"""
 
 def _platform_value(ctx, values, kind):
     for value in values:
@@ -23,36 +124,34 @@ _PLATFORM_ATTRS = {
 _SDK_ATTRS = {
     "_go_sdk": attr.label(default = "@tip_go//:tree", cfg = "exec"),
     "_go_version": attr.label(default = "@tip_go//:VERSION", allow_single_file = True, cfg = "exec"),
-    "_tip": attr.label(default = "//tools/tip", executable = True, cfg = "exec"),
 }
 
 def _tip_go_binary_impl(ctx):
     goos, goarch = _go_platform(ctx)
     out = ctx.actions.declare_file(ctx.attr.out)
-    ldflags = ["-s", "-w"] + ["-X=%s=%s" % kv for kv in ctx.attr.x_defs.items()]
-    args = [
-        "go-build",
-        "--goroot=" + ctx.file._go_version.dirname,
-        "--src=" + ctx.file.go_mod.dirname,
-        "--goos=" + goos,
-        "--goarch=" + goarch,
-        "--ldflags=" + " ".join(ldflags),
-        "--out=" + out.path,
-    ]
-    if TIP_NATIVE_CACHE:
-        args.append("--cache-dir=" + TIP_NATIVE_CACHE)
-    args.append(ctx.attr.package)
+    ldflags = " ".join(["-s", "-w"] + ["-X=%s=%s" % kv for kv in ctx.attr.x_defs.items()])
+    args = ctx.actions.args()
+    args.add_all([
+        ctx.file._go_version.dirname,
+        ctx.file.go_mod.dirname,
+        goos,
+        goarch,
+        ldflags,
+        TIP_NATIVE_CACHE,
+        out.path,
+        ctx.attr.package,
+    ])
     exec_reqs = {"requires-network": "1"}
     if TIP_NATIVE_CACHE:
         exec_reqs["no-sandbox"] = "1"
-    ctx.actions.run(
-        executable = ctx.executable._tip,
+    ctx.actions.run_shell(
+        command = _GO_BUILD_SH,
+        arguments = [args],
         inputs = depset([ctx.file.go_mod, ctx.file._go_version], transitive = [
             ctx.attr.srcs[DefaultInfo].files,
             ctx.attr._go_sdk[DefaultInfo].files,
         ]),
         outputs = [out],
-        arguments = args,
         execution_requirements = exec_reqs,
         mnemonic = "GoBuild",
         progress_message = "Building %%{label} for %s/%s" % (goos, goarch),
@@ -77,31 +176,30 @@ def tip_go_binary(name, **kwargs):
 def _tip_go_toolchain_impl(ctx):
     goos, goarch = _go_platform(ctx)
     out = ctx.actions.declare_directory(ctx.label.name + "/go")
-    args = [
-        "go-make",
-        "--bootstrap=" + ctx.file._go_version.dirname,
-        "--src=" + ctx.file.root_file.dirname,
-        "--version=" + ctx.attr.version,
-        "--goexperiment=" + ctx.attr.goexperiment,
-        "--cl=" + TIP_BUILD_CL,
-        "--rev=" + TIP_BUILD_REV,
-        "--goos=" + goos,
-        "--goarch=" + goarch,
-        "--out=" + out.path,
-    ]
-    if TIP_NATIVE_CACHE:
-        args.append("--cache-dir=" + TIP_NATIVE_CACHE)
+    args = ctx.actions.args()
+    args.add_all([
+        ctx.file._go_version.dirname,
+        ctx.file.root_file.dirname,
+        ctx.attr.version,
+        ctx.attr.goexperiment,
+        TIP_BUILD_CL,
+        TIP_BUILD_REV,
+        TIP_NATIVE_CACHE,
+        goos,
+        goarch,
+        out.path,
+    ])
     exec_reqs = {"no-remote-cache": "1"}
     if TIP_NATIVE_CACHE:
         exec_reqs["no-sandbox"] = "1"
-    ctx.actions.run(
-        executable = ctx.executable._tip,
+    ctx.actions.run_shell(
+        command = _GO_MAKE_SH,
+        arguments = [args],
         inputs = depset([ctx.file.root_file, ctx.file._go_version], transitive = [
             ctx.attr.srcs[DefaultInfo].files,
             ctx.attr._go_sdk[DefaultInfo].files,
         ]),
         outputs = [out],
-        arguments = args,
         execution_requirements = exec_reqs,
         mnemonic = "GoMake",
         progress_message = "Building Go %s for %s/%s" % (ctx.attr.version, goos, goarch),

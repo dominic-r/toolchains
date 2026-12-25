@@ -118,6 +118,21 @@ func checkWithShipped(dir, shippedRoot string, r rules) ([]string, error) {
 
 const maxWalkDepth = 64
 
+var forbiddenSymlinkPrefixes = []string{
+	"/etc", "/proc", "/sys", "/dev", "/root", "/run",
+	"/var/run", "/private/etc", "/private/var/run",
+}
+
+func isForbiddenSymlinkTarget(realPath string) bool {
+	clean := filepath.Clean(realPath)
+	for _, prefix := range forbiddenSymlinkPrefixes {
+		if clean == prefix || strings.HasPrefix(clean, prefix+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
+}
+
 // walk descends into symlinked directories staged by Bazel actions while
 // rejecting cycles, excessive depth, sensitive host paths, and escapes out of
 // any dereferenced directory root.
