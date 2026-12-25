@@ -70,7 +70,8 @@ func TestSignWithTokenFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope := `{"format":"d5.manifest-attestation.v1","artifacts":[{"file":"` + archive + `","sha256":"` + sum + `"}]}` + "\n"
+	commit := strings.Repeat("a", 40)
+	envelope := `{"format":"d5.manifest-attestation.v1","release":"r20261219.2","commit":"` + commit + `","run_id":"99/1","artifacts":[{"product":"tip-quickjs","file":"` + archive + `","platform":"wasi-wasm32","sha256":"` + sum + `"}]}` + "\n"
 
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req signManifestRequest
@@ -108,16 +109,35 @@ func TestSignWithTokenFile(t *testing.T) {
 }
 
 func TestCheckManifest(t *testing.T) {
-	req := signManifestRequest{Artifacts: []signArtifact{{File: "a.linux-amd64.tar.gz", SHA256: "1"}, {File: "b.linux-arm64.tar.gz", SHA256: "2"}}}
-	entry := func(file, sum string) string { return `{"file":"` + file + `","sha256":"` + sum + `"}` }
-	manifest := func(entries ...string) []byte { return []byte(`{"artifacts":[` + strings.Join(entries, ",") + `]}`) }
-	if err := checkManifest(req, manifest(entry("b.linux-arm64.tar.gz", "2"), entry("a.linux-amd64.tar.gz", "1"))); err != nil {
+	req := signManifestRequest{
+		Release: "r20261219.2",
+		Commit:  strings.Repeat("a", 40),
+		RunID:   "99/1",
+		Artifacts: []signArtifact{
+			{Product: "tip-go", File: "a.linux-amd64.tar.gz", Platform: "linux-amd64", SHA256: "1"},
+			{Product: "tip-go", File: "b.linux-arm64.tar.gz", Platform: "linux-arm64", SHA256: "2"},
+		},
+	}
+	entry := func(product, file, platform, sum string) string {
+		return `{"product":"` + product + `","file":"` + file + `","platform":"` + platform + `","sha256":"` + sum + `"}`
+	}
+	manifest := func(rel, commit, runID string, entries ...string) []byte {
+		return []byte(`{"release":"` + rel + `","commit":"` + commit + `","run_id":"` + runID + `","artifacts":[` + strings.Join(entries, ",") + `]}`)
+	}
+	eA := entry("tip-go", "a.linux-amd64.tar.gz", "linux-amd64", "1")
+	eB := entry("tip-go", "b.linux-arm64.tar.gz", "linux-arm64", "2")
+	if err := checkManifest(req, manifest(req.Release, req.Commit, req.RunID, eB, eA)); err != nil {
 		t.Errorf("valid manifest refused: %v", err)
 	}
 	for name, envelope := range map[string][]byte{
-		"missing file": manifest(entry("a.linux-amd64.tar.gz", "1")),
-		"wrong sum":    manifest(entry("a.linux-amd64.tar.gz", "1"), entry("b.linux-arm64.tar.gz", "9")),
-		"not JSON":     []byte("not json"),
+		"missing file":   manifest(req.Release, req.Commit, req.RunID, eA),
+		"wrong sum":      manifest(req.Release, req.Commit, req.RunID, eA, entry("tip-go", "b.linux-arm64.tar.gz", "linux-arm64", "9")),
+		"wrong product":  manifest(req.Release, req.Commit, req.RunID, eA, entry("tip-other", "b.linux-arm64.tar.gz", "linux-arm64", "2")),
+		"wrong platform": manifest(req.Release, req.Commit, req.RunID, eA, entry("tip-go", "b.linux-arm64.tar.gz", "darwin-arm64", "2")),
+		"wrong release":  manifest("r20261219.9", req.Commit, req.RunID, eA, eB),
+		"wrong commit":   manifest(req.Release, strings.Repeat("b", 40), req.RunID, eA, eB),
+		"wrong run_id":   manifest(req.Release, req.Commit, "100/1", eA, eB),
+		"not JSON":       []byte("not json"),
 	} {
 		if err := checkManifest(req, envelope); err == nil {
 			t.Errorf("checkManifest accepted %s", name)

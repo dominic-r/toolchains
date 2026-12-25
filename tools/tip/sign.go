@@ -45,9 +45,14 @@ type signManifestResponse struct {
 }
 
 type signedManifest struct {
+	Release   string `json:"release"`
+	Commit    string `json:"commit"`
+	RunID     string `json:"run_id"`
 	Artifacts []struct {
-		File   string `json:"file"`
-		SHA256 string `json:"sha256"`
+		Product  string `json:"product"`
+		File     string `json:"file"`
+		Platform string `json:"platform"`
+		SHA256   string `json:"sha256"`
 	} `json:"artifacts"`
 }
 
@@ -220,15 +225,20 @@ func checkManifest(req signManifestRequest, envelope []byte) error {
 	if err := json.Unmarshal(envelope, &m); err != nil {
 		return fmt.Errorf("SignManifest: the manifest envelope is not a manifest: %w", err)
 	}
-	want := map[string]string{}
-	for _, a := range req.Artifacts {
-		want[a.File] = a.SHA256
+	if m.Release != req.Release || m.Commit != req.Commit || m.RunID != req.RunID {
+		return fmt.Errorf("SignManifest's manifest metadata (%s, %s, %s) does not match request (%s, %s, %s)",
+			m.Release, m.Commit, m.RunID, req.Release, req.Commit, req.RunID)
 	}
-	seen := map[string]bool{}
+	want := make(map[string]signArtifact, len(req.Artifacts))
+	for _, a := range req.Artifacts {
+		want[a.File] = a
+	}
+	seen := make(map[string]bool, len(req.Artifacts))
 	for _, a := range m.Artifacts {
-		sum, ok := want[a.File]
-		if !ok || a.SHA256 != sum || seen[a.File] {
-			return fmt.Errorf("SignManifest's manifest names %s with %s, which this release does not hold once", a.File, a.SHA256)
+		exp, ok := want[a.File]
+		if !ok || a.SHA256 != exp.SHA256 || a.Product != exp.Product || a.Platform != exp.Platform || seen[a.File] {
+			return fmt.Errorf("SignManifest's manifest names %s (%s/%s, %s), which this release does not hold once",
+				a.File, a.Product, a.Platform, a.SHA256)
 		}
 		seen[a.File] = true
 	}
