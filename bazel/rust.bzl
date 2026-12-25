@@ -34,7 +34,7 @@ def _tip_cargo_binary_impl(ctx):
         exec_reqs["no-sandbox"] = "1"
     ctx.actions.run(
         executable = ctx.executable._tip,
-        inputs = depset([ctx.file.cargo_toml], transitive = [depset(ctx.files.srcs)]),
+        inputs = depset([ctx.file.cargo_toml], transitive = [ctx.attr.srcs[DefaultInfo].files]),
         tools = depset(transitive = tool_sets),
         outputs = outs,
         arguments = args,
