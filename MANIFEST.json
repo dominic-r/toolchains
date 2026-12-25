@@ -5,8 +5,26 @@
   "release": "r20261224.1",
   "cl": "cl/175230",
   "rev": "5ded4de32",
-  "built_at": "2026-12-24T20:14:12Z",
+  "built_at": "2026-12-25T03:55:58Z",
   "toolchains": {
+    "bazelisk": {
+      "version": "bazelisk-trunk-d5.20261224.1",
+      "tag": "bazelisk-trunk-d5.20261224.1-gc79cd8f11",
+      "attestation_url": "https://toolchains.d5static.ca/bazelisk-trunk-d5.20261224.1-gc79cd8f11/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-bazelisk\u0026tag=bazelisk-trunk-d5.20261224.1-gc79cd8f11",
+      "artifacts": [
+        {
+          "name": "bazelisk-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "e31ac0d6b9ce867fba465c69f251637be7a050b54e85c91b64f6b67611f44a79",
+          "url": "https://toolchains.d5static.ca/bazelisk-trunk-d5.20261224.1-gc79cd8f11/bazelisk-trunk-d5.20261224.1.linux-amd64.tar.gz"
+        }
+      ],
+      "upstream": {
+        "repo": "bazelbuild/bazelisk",
+        "sha": "c79cd8f11a03c36b22a53e67f10aa3d1ff7c8528"
+      }
+    },
     "buf": {
       "version": "buf-trunk-d5.20261224.1",
       "tag": "buf-trunk-d5.20261224.1-g357966923",
@@ -251,6 +269,24 @@
         "sha": "edbf639307eaa27dcf1ae38363f7032baaaed920"
       }
     },
+    "pnpm": {
+      "version": "pnpm-trunk-d5.20261224.1",
+      "tag": "pnpm-trunk-d5.20261224.1-g2b429dfe1",
+      "attestation_url": "https://toolchains.d5static.ca/pnpm-trunk-d5.20261224.1-g2b429dfe1/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-pnpm\u0026tag=pnpm-trunk-d5.20261224.1-g2b429dfe1",
+      "artifacts": [
+        {
+          "name": "pnpm-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "69de7ecd854f6841527a4c5919815287fb5e07e8958a005cb17e34da8d55d097",
+          "url": "https://toolchains.d5static.ca/pnpm-trunk-d5.20261224.1-g2b429dfe1/pnpm-trunk-d5.20261224.1.linux-amd64.tar.gz"
+        }
+      ],
+      "upstream": {
+        "repo": "pnpm/pnpm",
+        "sha": "2b429dfe1d9c26aae2025040395f0711b2369c0e"
+      }
+    },
     "protoc": {
       "version": "protoc-trunk-d5.20261224.1",
       "tag": "protoc-trunk-d5.20261224.1-gb79e03025",
@@ -303,6 +339,24 @@
       "upstream": {
         "repo": "quickjs-ng/quickjs",
         "sha": "1be9d97be830a174ac53ff64fa3d819d264c62df"
+      }
+    },
+    "rcodesign": {
+      "version": "rcodesign-trunk-d5.20261224.1",
+      "tag": "rcodesign-trunk-d5.20261224.1-g0ebbd2ef3",
+      "attestation_url": "https://toolchains.d5static.ca/rcodesign-trunk-d5.20261224.1-g0ebbd2ef3/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-rcodesign\u0026tag=rcodesign-trunk-d5.20261224.1-g0ebbd2ef3",
+      "artifacts": [
+        {
+          "name": "rcodesign-trunk-d5.20261224.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "dcf718a99a936710475afb7912c13e62e8253b3b04cc71588a98c9b6b0cd0377",
+          "url": "https://toolchains.d5static.ca/rcodesign-trunk-d5.20261224.1-g0ebbd2ef3/rcodesign-trunk-d5.20261224.1.linux-amd64.tar.gz"
+        }
+      ],
+      "upstream": {
+        "repo": "indygreg/apple-platform-rs",
+        "sha": "0ebbd2ef3b96d5adccc30b1cad4deea38cd735c4"
       }
     },
     "restic": {
@@ -447,6 +501,24 @@
       "upstream": {
         "repo": "VictoriaMetrics/VictoriaMetrics",
         "sha": "dc941f10a3c03c11f20aad378fb9d73b340ee0a9"
+      }
+    },
+    "zig": {
+      "version": "zig-master-d5.20261224.1",
+      "tag": "zig-master-d5.20261224.1-g18ce961fc",
+      "attestation_url": "https://toolchains.d5static.ca/zig-master-d5.20261224.1-g18ce961fc/attestation.d5.json",
+      "signing_verify_url": "https://signing.d5apis.ca/v1internal/verify?product=tip-zig\u0026tag=zig-master-d5.20261224.1-g18ce961fc",
+      "artifacts": [
+        {
+          "name": "zig-master-d5.20261224.1.linux-amd64.tar.gz",
+          "platform": "linux_amd64",
+          "sha256": "fdfc8523fdc784637d58770553825acad1bffe80247118e3395696b95b65965c",
+          "url": "https://toolchains.d5static.ca/zig-master-d5.20261224.1-g18ce961fc/zig-master-d5.20261224.1.linux-amd64.tar.gz"
+        }
+      ],
+      "upstream": {
+        "repo": "ziglang/zig",
+        "sha": "18ce961fca33704095d3d09ddbc34703164812d0"
       }
     },
     "zoekt": {
