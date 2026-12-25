@@ -1,40 +1,29 @@
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
 load("@upstream_jdk//:commit.bzl", "COMMIT")
 load("//bazel:archive.bzl", "tip_archive")
-load("//bazel:native.bzl", "native_toolchain_build")
+load("//bazel:jdk.bzl", "jdk_toolchain_build")
 
 exports_files(["upstream.BUILD"])
 
-native_toolchain_build(
+jdk_toolchain_build(
     name = "jdk_build",
+    srcs = "@upstream_jdk//:srcs",
     boot_jdk_files = "@tip_jdk//:tree",
     boot_jdk_root = "@tip_jdk//:release",
-    build_script = """
-stage_src
-cd "$WORK/src"
-CFG_ARGS=(
-  --with-jvm-variants=server
-  --with-vendor-name=d5-internal
-  --with-vendor-url=https://d5c.dev
-  "--with-version-opt=d5-$TIP_RELEASE"
-  "--with-num-cores=$JOBS"
-  --disable-warnings-as-errors
-)
-if [ -n "$BOOT_JDK" ]; then CFG_ARGS+=("--with-boot-jdk=$BOOT_JDK"); fi
-bash configure "${CFG_ARGS[@]}"
-make images "JOBS=$JOBS"
-JDK_IMG="$WORK/src/build/linux-x86_64-server-release/images/jdk"
-[ -d "$JDK_IMG" ] || { echo "jdk: build did not produce images/jdk" >&2; exit 1; }
-finish_out "$JDK_IMG" "$OUT"
-""",
+    configure_flags = ["--disable-warnings-as-errors"],
+    image_dir = "build/linux-x86_64-server-release/images/jdk",
+    jvm_variants = "server",
+    make_target = "images",
     mnemonic = "OpenJDK25Build",
     out_dir = "jdk",
     root_file = "@upstream_jdk//:LICENSE",
-    srcs = "@upstream_jdk//:srcs",
     target_compatible_with = [
         "@platforms//os:linux",
         "//platforms:zig",
     ],
+    vendor_name = "d5-internal",
+    vendor_url = "https://d5c.dev",
+    version_opt_prefix = "d5-",
 )
 
 pkg_files(

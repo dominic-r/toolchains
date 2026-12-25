@@ -1,48 +1,34 @@
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
 load("@upstream_git//:commit.bzl", "COMMIT")
 load("//bazel:archive.bzl", "tip_archive")
-load("//bazel:native.bzl", "native_toolchain_build")
+load("//bazel:make.bzl", "make_toolchain_build")
 
 exports_files(["upstream.BUILD"])
 
-native_toolchain_build(
+make_toolchain_build(
     name = "git_build",
-    build_script = r"""
-stage_src
-cd "$WORK/src"
-WITH_RUST_VAL=""
-if [ -n "$RUST_ROOT" ]; then WITH_RUST_VAL="YesPlease"; fi
-make -j"$JOBS" \
-  "prefix=$STAGE" \
-  RUNTIME_PREFIX=YesPlease \
-  'LDFLAGS=-Wl,-rpath,'\''$$ORIGIN/../lib'\'' -Wl,-rpath,'\''$$ORIGIN/../../lib'\''' \
-  NO_TCLTK=1 \
-  NO_GETTEXT=1 \
-  NO_PERL=1 \
-  NO_PYTHON=1 \
-  NO_SVN_TESTS=1 \
-  "WITH_RUST=$WITH_RUST_VAL" \
-  install
-mkdir -p "$STAGE/lib"
-for d in /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu /lib64 /usr/lib64; do
-  if [ -e "$d/libz.so.1" ]; then
-    cp -L "$d/libz.so.1" "$STAGE/lib/libz.so.1"
-    chmod 0755 "$STAGE/lib/libz.so.1"
-    break
-  fi
-done
-[ -f "$STAGE/lib/libz.so.1" ] || { echo "git: shared library libz.so.1 not found on host" >&2; exit 1; }
-finish_out
-""",
+    srcs = "@upstream_git//:srcs",
+    bundle_shared_libs = ["libz.so.1"],
+    enable_rust_var = "WITH_RUST=YesPlease",
+    make_vars = {
+        "NO_GETTEXT": "1",
+        "NO_PERL": "1",
+        "NO_PYTHON": "1",
+        "NO_SVN_TESTS": "1",
+        "NO_TCLTK": "1",
+        "RUNTIME_PREFIX": "YesPlease",
+    },
     mnemonic = "GitBuild",
     out_dir = "git",
     root_file = "@upstream_git//:COPYING",
-    srcs = "@upstream_git//:srcs",
+    rpaths = [
+        "$ORIGIN/../lib",
+        "$ORIGIN/../../lib",
+    ],
     target_compatible_with = [
         "@platforms//os:linux",
         "//platforms:zig",
     ],
-    use_rust = True,
 )
 
 pkg_files(

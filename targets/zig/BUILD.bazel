@@ -1,7 +1,7 @@
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
 load("@upstream_zig//:commit.bzl", "COMMIT")
 load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
-load("//bazel:native.bzl", "native_toolchain_build")
+load("//bazel:cmake.bzl", "cmake_toolchain_build")
 
 exports_files(["upstream.BUILD"])
 
@@ -12,45 +12,35 @@ alias(
     tags = ["manual"],
 )
 
-native_toolchain_build(
+cmake_toolchain_build(
     name = "zig_build",
-    build_script = r"""
-MAJOR="$(sed -n 's/^set(ZIG_VERSION_MAJOR[[:space:]]*\([0-9][0-9]*\))/\1/p' "$SRC/CMakeLists.txt" | head -n 1)"
-MINOR="$(sed -n 's/^set(ZIG_VERSION_MINOR[[:space:]]*\([0-9][0-9]*\))/\1/p' "$SRC/CMakeLists.txt" | head -n 1)"
-PATCH="$(sed -n 's/^set(ZIG_VERSION_PATCH[[:space:]]*\([0-9][0-9]*\))/\1/p' "$SRC/CMakeLists.txt" | head -n 1)"
-SHORT="${TIP_BUILD_REV:0:9}"
-ZIG_VER="${MAJOR:-0}.${MINOR:-18}.${PATCH:-0}-d5+${SHORT:-dev}"
-export PATH="$DEP_DIR/bin:$PATH"
-"$CMAKE" -G Ninja -S "$SRC" -B "$WORK/build" \
-  "-DCMAKE_MAKE_PROGRAM=$NINJA" \
-  "-DCMAKE_INSTALL_PREFIX=$WORK/zig-install" \
-  "-DCMAKE_PREFIX_PATH=$DEP_DIR" \
-  -DCMAKE_BUILD_TYPE=Release \
-  "-DCMAKE_C_COMPILER=$CC" \
-  "-DCMAKE_CXX_COMPILER=$CXX" \
-  "-DCMAKE_AR=$AR" \
-  -DZIG_STATIC_LLVM=ON \
-  -DZIG_USE_LLVM_CONFIG=ON \
-  -DZIG_TARGET_TRIPLE=x86_64-linux-gnu.2.41 \
-  -DZIG_TARGET_MCPU=baseline \
-  -DZIG_EXTRA_BUILD_ARGS=-Duse-zig-libcxx \
-  "-DZIG_VERSION=$ZIG_VER" \
-  "${CCACHE_CMAKE_FLAGS[@]}"
-"$NINJA" -C "$WORK/build" install
-install -Dm 0755 "$WORK/zig-install/bin/zig" "$STAGE/zig"
-cp -a "$WORK/zig-install/lib/zig" "$STAGE/lib"
-install -Dm 0644 "$SRC/LICENSE" "$STAGE/LICENSE"
-finish_out
-""",
+    srcs = "@upstream_zig//:srcs",
+    build_targets = ["install"],
+    cmake_defines = {
+        "ZIG_EXTRA_BUILD_ARGS": "-Duse-zig-libcxx",
+        "ZIG_STATIC_LLVM": "ON",
+        "ZIG_TARGET_MCPU": "baseline",
+        "ZIG_TARGET_TRIPLE": "x86_64-linux-gnu.2.41",
+        "ZIG_USE_LLVM_CONFIG": "ON",
+    },
     dep_dir = ":zig_llvm",
     mnemonic = "ZigBuild",
     out_dir = "zig",
     root_file = "@upstream_zig//:LICENSE",
-    srcs = "@upstream_zig//:srcs",
+    stage_install_bins = {
+        "bin/zig": "zig",
+    },
+    stage_install_dirs = {
+        "lib/zig": "lib",
+    },
+    stage_src_files = {
+        "LICENSE": "LICENSE",
+    },
     target_compatible_with = [
         "@platforms//os:linux",
         "//platforms:zig",
     ],
+    version_from_cmake_prefix = "ZIG_VERSION",
 )
 
 pkg_files(

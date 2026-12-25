@@ -1,11 +1,21 @@
 load("@rules_go//go:def.bzl", "go_binary", "go_test")
 
 _SRCS = [
+    "cargobuild.go",
     "check.go",
     "check_binary.go",
+    "gobuild.go",
+    "gomake.go",
     "main.go",
+    "native.go",
+    "native_cmake.go",
+    "native_extra.go",
+    "native_fs.go",
+    "native_make.go",
+    "native_stage.go",
     "sign.go",
     "sign_http.go",
+    "smoke.go",
     "stamp.go",
     "wasm.go",
 ]
@@ -21,9 +31,17 @@ go_test(
     name = "tip_test",
     srcs = _SRCS + [
         "check_test.go",
+        "gobuild_test.go",
+        "gomake_test.go",
+        "native_test.go",
         "sign_test.go",
+        "smoke_test.go",
         "stamp_test.go",
         "wasm_test.go",
     ],
-    data = glob(["testdata/**"]),
+    data = glob(["testdata/**"]) + [
+        "@tip_go//:VERSION",
+        "@tip_go//:tree",
+    ],
+    env = {"TIP_TEST_GO_VERSION_FILE": "$(rlocationpath @tip_go//:VERSION)"},
 )

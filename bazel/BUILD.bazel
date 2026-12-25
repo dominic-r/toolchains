@@ -3,10 +3,16 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "archive.bzl",
+    "autotools.bzl",
+    "cmake.bzl",
+    "copybara.bzl",
     "go.bzl",
+    "jdk.bzl",
+    "make.bzl",
     "native.bzl",
     "rules_foreign_cc-wasi.patch",
     "rust.bzl",
+    "rust_bootstrap.bzl",
     "stamp.bzl",
     "toolchains.bzl",
     "upstream.bzl",

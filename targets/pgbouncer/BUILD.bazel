@@ -1,25 +1,23 @@
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
 load("@upstream_pgbouncer//:commit.bzl", "COMMIT")
 load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
-load("//bazel:native.bzl", "native_toolchain_build")
+load("//bazel:autotools.bzl", "configure_make_toolchain_build")
 
 exports_files(["upstream.BUILD"])
 
-native_toolchain_build(
+configure_make_toolchain_build(
     name = "pgbouncer_build",
-    build_script = """
-stage_src
-cd "$WORK/src"
-./autogen.sh
-./configure "--prefix=$STAGE" --with-openssl
-make -j"$JOBS" pgbouncer
-install -Dm 0755 pgbouncer "$STAGE/bin/pgbouncer"
-finish_out
-""",
+    srcs = "@upstream_pgbouncer//:srcs",
+    configure_flags = ["--with-openssl"],
+    install_bins = {
+        "pgbouncer": "bin/pgbouncer",
+    },
+    install_targets = [],
+    make_targets = ["pgbouncer"],
     mnemonic = "PgBouncerBuild",
     out_dir = "pgbouncer",
     root_file = "@upstream_pgbouncer//:COPYRIGHT",
-    srcs = "@upstream_pgbouncer//:srcs",
+    run_autogen = True,
     target_compatible_with = [
         "@platforms//os:linux",
         "//platforms:zig",

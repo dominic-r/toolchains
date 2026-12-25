@@ -1,47 +1,45 @@
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
 load("@upstream_llvm//:commit.bzl", "COMMIT")
 load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
-load("//bazel:native.bzl", "native_toolchain_build")
+load("//bazel:cmake.bzl", "cmake_toolchain_build")
 
 exports_files(["upstream.BUILD"])
 
-native_toolchain_build(
+cmake_toolchain_build(
     name = "llvm_tblgen",
-    build_script = r"""
-"$CMAKE" -G Ninja -S "$SRC/llvm" -B "$WORK/build" \
-  "-DCMAKE_MAKE_PROGRAM=$NINJA" \
-  -DCMAKE_BUILD_TYPE=Release \
-  "-DCMAKE_C_COMPILER=$CC" \
-  "-DCMAKE_CXX_COMPILER=$CXX" \
-  "-DCMAKE_ASM_COMPILER=$CC" \
-  "-DCMAKE_AR=$AR" \
-  -DLLVM_ENABLE_PROJECTS=clang \
-  "-DLLVM_TARGETS_TO_BUILD=X86;AArch64;WebAssembly" \
-  -DLLVM_ENABLE_ASSERTIONS=OFF \
-  -DLLVM_INCLUDE_TESTS=OFF \
-  -DLLVM_INCLUDE_EXAMPLES=OFF \
-  -DLLVM_INCLUDE_BENCHMARKS=OFF \
-  -DLLVM_INCLUDE_DOCS=OFF \
-  -DLLVM_INCLUDE_UTILS=OFF \
-  -DLLVM_ENABLE_ZLIB=OFF \
-  -DLLVM_ENABLE_ZSTD=OFF \
-  -DLLVM_ENABLE_LIBXML2=OFF \
-  -DLLVM_ENABLE_TERMINFO=OFF \
-  -DCLANG_INCLUDE_TESTS=OFF \
-  -DCLANG_INCLUDE_DOCS=OFF \
-  "${CCACHE_CMAKE_FLAGS[@]}"
-"$NINJA" -C "$WORK/build" llvm-tblgen clang-tblgen
-install -Dm 0755 "$WORK/build/bin/llvm-tblgen" "$STAGE/llvm-tblgen"
-install -Dm 0755 "$WORK/build/bin/clang-tblgen" "$STAGE/clang-tblgen"
-if [ -f "$WORK/build/bin/llvm-min-tblgen" ]; then
-  install -Dm 0755 "$WORK/build/bin/llvm-min-tblgen" "$STAGE/llvm-min-tblgen"
-fi
-finish_out
-""",
-    mnemonic = "LLVMTblgenBuild",
-    out_dir = "tblgen",
-    root_file = "@upstream_llvm//:LICENSE.TXT",
     srcs = "@upstream_llvm//:srcs",
+    build_targets = [
+        "llvm-tblgen",
+        "clang-tblgen",
+    ],
+    cmake_defines = {
+        "CLANG_INCLUDE_DOCS": "OFF",
+        "CLANG_INCLUDE_TESTS": "OFF",
+        "LLVM_ENABLE_ASSERTIONS": "OFF",
+        "LLVM_ENABLE_LIBXML2": "OFF",
+        "LLVM_ENABLE_PROJECTS": "clang",
+        "LLVM_ENABLE_TERMINFO": "OFF",
+        "LLVM_ENABLE_ZLIB": "OFF",
+        "LLVM_ENABLE_ZSTD": "OFF",
+        "LLVM_INCLUDE_BENCHMARKS": "OFF",
+        "LLVM_INCLUDE_DOCS": "OFF",
+        "LLVM_INCLUDE_EXAMPLES": "OFF",
+        "LLVM_INCLUDE_TESTS": "OFF",
+        "LLVM_INCLUDE_UTILS": "OFF",
+        "LLVM_TARGETS_TO_BUILD": "X86;AArch64;WebAssembly",
+    },
+    mnemonic = "LLVMTblgenBuild",
+    optional_build_bins = {
+        "bin/llvm-min-tblgen": "llvm-min-tblgen",
+    },
+    out_dir = "tblgen",
+    pass_asm_compiler = True,
+    root_file = "@upstream_llvm//:LICENSE.TXT",
+    source_subdir = "llvm",
+    stage_build_bins = {
+        "bin/clang-tblgen": "clang-tblgen",
+        "bin/llvm-tblgen": "llvm-tblgen",
+    },
     target_compatible_with = [
         "@platforms//os:linux",
         "//platforms:zig",
@@ -52,92 +50,88 @@ finish_out
 # Produces both the slim runtime distribution (out_dir="llvm") and the full static dev prefix
 # with llvm-config + headers + libLLVM/libclang/liblld archives (extra_out_dir="llvm_dev")
 # in a single cached action so //targets/llvm and //targets/zig never compile LLVM twice.
-native_toolchain_build(
+cmake_toolchain_build(
     name = "llvm_build",
-    build_script = r"""
-BUILTINS="$SRC/compiler-rt/lib/builtins"
-CPU_OBJ="$WORK/cpu_model.o"
-if [ -f "$BUILTINS/cpu_model/x86.c" ]; then
-  "$CC" -c -O2 -I "$BUILTINS" -o "$CPU_OBJ" "$BUILTINS/cpu_model/x86.c"
-elif [ -f "$BUILTINS/cpu_model.c" ]; then
-  "$CC" -c -O2 -I "$BUILTINS" -o "$CPU_OBJ" "$BUILTINS/cpu_model.c"
-else
-  echo "llvm: cpu_model source not found under $BUILTINS" >&2
-  exit 1
-fi
-TBLGEN_FLAGS=()
-if [ -f "$HOST_TOOL/llvm-tblgen" ]; then TBLGEN_FLAGS+=("-DLLVM_TABLEGEN=$HOST_TOOL/llvm-tblgen"); fi
-if [ -f "$HOST_TOOL/clang-tblgen" ]; then TBLGEN_FLAGS+=("-DCLANG_TABLEGEN=$HOST_TOOL/clang-tblgen"); fi
-"$CMAKE" -G Ninja -S "$SRC/llvm" -B "$WORK/build" \
-  "-DCMAKE_MAKE_PROGRAM=$NINJA" \
-  -DCMAKE_BUILD_TYPE=Release \
-  "-DCMAKE_INSTALL_PREFIX=$STAGE" \
-  "-DCMAKE_C_COMPILER=$CC" \
-  "-DCMAKE_CXX_COMPILER=$CXX" \
-  "-DCMAKE_ASM_COMPILER=$CC" \
-  "-DCMAKE_AR=$AR" \
-  "-DCMAKE_EXE_LINKER_FLAGS=-s $CPU_OBJ" \
-  "-DCMAKE_SHARED_LINKER_FLAGS=$CPU_OBJ" \
-  "-DLLVM_VERSION_SUFFIX=-d5-$TIP_RELEASE" \
-  "-DLLVM_ENABLE_PROJECTS=clang;lld" \
-  "-DLLVM_ENABLE_RUNTIMES=compiler-rt;libcxx;libcxxabi;libunwind" \
-  -DLLVM_DEFAULT_TARGET_TRIPLE=x86_64-unknown-linux-gnu \
-  -DLLVM_ENABLE_ASSERTIONS=OFF \
-  -DLLVM_INCLUDE_TESTS=OFF \
-  -DLLVM_INCLUDE_EXAMPLES=OFF \
-  -DLLVM_INCLUDE_BENCHMARKS=OFF \
-  -DLLVM_INCLUDE_DOCS=OFF \
-  -DLLVM_INCLUDE_UTILS=OFF \
-  -DLLVM_ENABLE_BINDINGS=OFF \
-  -DLLVM_ENABLE_LIBEDIT=OFF \
-  -DLLVM_ENABLE_LIBPFM=OFF \
-  -DLLVM_ENABLE_LIBXML2=OFF \
-  -DLLVM_ENABLE_OCAMLDOC=OFF \
-  -DLLVM_ENABLE_PLUGINS=OFF \
-  -DLLVM_ENABLE_TERMINFO=OFF \
-  -DLLVM_ENABLE_Z3_SOLVER=OFF \
-  -DLLVM_ENABLE_ZLIB=OFF \
-  -DLLVM_ENABLE_ZSTD=OFF \
-  -DCLANG_ENABLE_OBJC_REWRITER=ON \
-  -DCLANG_INCLUDE_DOCS=OFF \
-  -DCLANG_INCLUDE_TESTS=OFF \
-  -DLIBCXX_ENABLE_SHARED=OFF \
-  -DLIBCXX_ENABLE_STATIC=ON \
-  -DLIBCXXABI_ENABLE_SHARED=OFF \
-  -DLIBCXXABI_ENABLE_STATIC=ON \
-  -DLIBUNWIND_ENABLE_SHARED=OFF \
-  -DLIBUNWIND_ENABLE_STATIC=ON \
-  -DLIBCXX_USE_COMPILER_RT=ON \
-  -DLIBCXXABI_USE_COMPILER_RT=ON \
-  -DLIBCXXABI_USE_LLVM_UNWINDER=ON \
-  -DCOMPILER_RT_BUILD_SANITIZERS=OFF \
-  -DCOMPILER_RT_BUILD_XRAY=OFF \
-  -DCOMPILER_RT_BUILD_LIBFUZZER=OFF \
-  -DCOMPILER_RT_BUILD_PROFILE=OFF \
-  -DCOMPILER_RT_BUILD_MEMPROF=OFF \
-  -DCOMPILER_RT_BUILD_ORC=OFF \
-  -DCOMPILER_RT_BUILD_CTX_PROFILE=OFF \
-  "-DLLVM_DISTRIBUTION_COMPONENTS=clang;clang-resource-headers;lld;llvm-ar;llvm-objcopy;llvm-strip;llvm-ranlib;runtimes" \
-  "${TBLGEN_FLAGS[@]}" \
-  "${CCACHE_CMAKE_FLAGS[@]}"
-"$NINJA" -C "$WORK/build" install-distribution
-install -Dm 0644 "$SRC/LICENSE.TXT" "$STAGE/LICENSE.TXT"
-DESTDIR="$WORK/dev-destdir" "$NINJA" -C "$WORK/build" \
-  install-llvm-headers install-llvm-libraries install-cmake-exports \
-  install-clang-headers install-clang-libraries install-clang-cmake-exports \
-  install-lld-headers install-lld-libraries install-lld-cmake-exports \
-  llvm-config
-mv "$WORK/dev-destdir$STAGE"/* "$STAGE_EXTRA/"
-install -Dm 0755 "$WORK/build/bin/llvm-config" "$STAGE_EXTRA/bin/llvm-config"
-finish_out "$STAGE" "$OUT"
-finish_out "$STAGE_EXTRA" "$EXTRA_OUT"
-""",
+    srcs = "@upstream_llvm//:srcs",
+    build_targets = ["install-distribution"],
+    cmake_defines = {
+        "CLANG_ENABLE_OBJC_REWRITER": "ON",
+        "CLANG_INCLUDE_DOCS": "OFF",
+        "CLANG_INCLUDE_TESTS": "OFF",
+        "CMAKE_EXE_LINKER_FLAGS": "-s {PRECOMPILE_OBJ}",
+        "CMAKE_SHARED_LINKER_FLAGS": "{PRECOMPILE_OBJ}",
+        "COMPILER_RT_BUILD_CTX_PROFILE": "OFF",
+        "COMPILER_RT_BUILD_LIBFUZZER": "OFF",
+        "COMPILER_RT_BUILD_MEMPROF": "OFF",
+        "COMPILER_RT_BUILD_ORC": "OFF",
+        "COMPILER_RT_BUILD_PROFILE": "OFF",
+        "COMPILER_RT_BUILD_SANITIZERS": "OFF",
+        "COMPILER_RT_BUILD_XRAY": "OFF",
+        "LIBCXXABI_ENABLE_SHARED": "OFF",
+        "LIBCXXABI_ENABLE_STATIC": "ON",
+        "LIBCXXABI_USE_COMPILER_RT": "ON",
+        "LIBCXXABI_USE_LLVM_UNWINDER": "ON",
+        "LIBCXX_ENABLE_SHARED": "OFF",
+        "LIBCXX_ENABLE_STATIC": "ON",
+        "LIBCXX_USE_COMPILER_RT": "ON",
+        "LIBUNWIND_ENABLE_SHARED": "OFF",
+        "LIBUNWIND_ENABLE_STATIC": "ON",
+        "LLVM_DEFAULT_TARGET_TRIPLE": "x86_64-unknown-linux-gnu",
+        "LLVM_DISTRIBUTION_COMPONENTS": "clang;clang-resource-headers;lld;llvm-ar;llvm-objcopy;llvm-strip;llvm-ranlib;runtimes",
+        "LLVM_ENABLE_ASSERTIONS": "OFF",
+        "LLVM_ENABLE_BINDINGS": "OFF",
+        "LLVM_ENABLE_LIBEDIT": "OFF",
+        "LLVM_ENABLE_LIBPFM": "OFF",
+        "LLVM_ENABLE_LIBXML2": "OFF",
+        "LLVM_ENABLE_OCAMLDOC": "OFF",
+        "LLVM_ENABLE_PLUGINS": "OFF",
+        "LLVM_ENABLE_PROJECTS": "clang;lld",
+        "LLVM_ENABLE_RUNTIMES": "compiler-rt;libcxx;libcxxabi;libunwind",
+        "LLVM_ENABLE_TERMINFO": "OFF",
+        "LLVM_ENABLE_Z3_SOLVER": "OFF",
+        "LLVM_ENABLE_ZLIB": "OFF",
+        "LLVM_ENABLE_ZSTD": "OFF",
+        "LLVM_INCLUDE_BENCHMARKS": "OFF",
+        "LLVM_INCLUDE_DOCS": "OFF",
+        "LLVM_INCLUDE_EXAMPLES": "OFF",
+        "LLVM_INCLUDE_TESTS": "OFF",
+        "LLVM_INCLUDE_UTILS": "OFF",
+        "LLVM_VERSION_SUFFIX": "-d5-{TIP_RELEASE}",
+    },
+    extra_build_bins = {
+        "bin/llvm-config": "bin/llvm-config",
+    },
+    extra_destdir_targets = [
+        "install-llvm-headers",
+        "install-llvm-libraries",
+        "install-cmake-exports",
+        "install-clang-headers",
+        "install-clang-libraries",
+        "install-clang-cmake-exports",
+        "install-lld-headers",
+        "install-lld-libraries",
+        "install-lld-cmake-exports",
+        "llvm-config",
+    ],
     extra_out_dir = "llvm_dev",
     host_tool = ":llvm_tblgen",
+    host_tool_defines = {
+        "CLANG_TABLEGEN": "clang-tblgen",
+        "LLVM_TABLEGEN": "llvm-tblgen",
+    },
     mnemonic = "LLVMBuild",
     out_dir = "llvm",
+    pass_asm_compiler = True,
+    precompile_c_include_dir = "compiler-rt/lib/builtins",
+    precompile_c_obj_candidates = [
+        "compiler-rt/lib/builtins/cpu_model/x86.c",
+        "compiler-rt/lib/builtins/cpu_model.c",
+    ],
     root_file = "@upstream_llvm//:LICENSE.TXT",
-    srcs = "@upstream_llvm//:srcs",
+    source_subdir = "llvm",
+    stage_src_files = {
+        "LICENSE.TXT": "LICENSE.TXT",
+    },
     target_compatible_with = [
         "@platforms//os:linux",
         "//platforms:zig",

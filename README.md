@@ -33,4 +33,4 @@ bazel test //targets/go:smoke
 - `bazel/`: Declarative Starlark build, archive, smoke test, stamping, and upstream-fetch rules.
 - `platforms/`: `linux/amd64` and `wasi/wasm32` Bazel platform definitions.
 - `targets/`: Declarative `BUILD.bazel` targets and `sources.json` upstream commit pins.
-- `tools/tip/`: Lean Go CLI for ELF/Mach-O/ar/glibc verification (`check`), WASI export/import checks (`wasm`), CL/release stamping (`stamp`), and release attestation signing (`sign`).
+- `tools/tip/`: Pure-Go CLI for ELF/Mach-O/ar/glibc verification (`check`), WASI export/import checks (`wasm`), declarative Go/Cargo/native build & smoke runners (`go-build`, `go-make`, `cargo-build`, `native-build`, `smoke`), CL/release stamping (`stamp`), and release attestation signing (`sign`).

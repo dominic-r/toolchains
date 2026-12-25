@@ -1,68 +1,37 @@
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
 load("@upstream_rust//:commit.bzl", "COMMIT")
 load("//bazel:archive.bzl", "tip_archive")
-load("//bazel:native.bzl", "native_toolchain_build")
+load("//bazel:rust_bootstrap.bzl", "rust_bootstrap_toolchain_build")
 
 exports_files(["upstream.BUILD"])
 
-native_toolchain_build(
+rust_bootstrap_toolchain_build(
     name = "rust_build",
-    build_script = r"""
-export PATH="$(dirname "$CMAKE"):$(dirname "$NINJA"):$PATH"
-RUST_SRC="$SRC"
-if [ -n "$UPSTREAM_SHA" ]; then
-  [[ "$UPSTREAM_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "rust: invalid upstream SHA $UPSTREAM_SHA" >&2; exit 1; }
-  RUST_SRC="$WORK/rust-src"
-  mkdir -p "$RUST_SRC"
-  SAFE_GIT=(-c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.allow=never -c protocol.https.allow=always)
-  (
-    cd "$RUST_SRC"
-    git "${SAFE_GIT[@]}" init -q
-    git "${SAFE_GIT[@]}" remote add origin https://github.com/rust-lang/rust.git
-    git "${SAFE_GIT[@]}" fetch --depth=1 origin "$UPSTREAM_SHA"
-    git "${SAFE_GIT[@]}" checkout --detach -q FETCH_HEAD
-    git "${SAFE_GIT[@]}" submodule update --init --recursive --depth=1
-  )
-fi
-cat > "$WORK/bootstrap.toml" <<EOF
-profile = "compiler"
-change-id = "ignore"
-
-[llvm]
-download-ci-llvm = false
-ninja = true
-assertions = false
-targets = "X86;AArch64;WebAssembly"
-experimental-targets = ""
-
-[build]
-target = ["x86_64-unknown-linux-gnu"]
-extended = true
-tools = ["cargo", "clippy", "rustfmt"]
-docs = false
-cargo-native-static = true
-description = "d5-internal ($TIP_RELEASE)"
-
-[rust]
-channel = "nightly"
-debuginfo-level = 0
-lld = true
-
-[install]
-prefix = "$STAGE"
-EOF
-(cd "$WORK" && python3 "$RUST_SRC/x.py" install --config "$WORK/bootstrap.toml" --stage 1)
-finish_out
-""",
+    srcs = "@upstream_rust//:srcs",
+    bootstrap_profile = "compiler",
+    build_targets = ["x86_64-unknown-linux-gnu"],
+    channel = "nightly",
+    description_prefix = "d5-internal",
+    llvm_targets = [
+        "X86",
+        "AArch64",
+        "WebAssembly",
+    ],
     mnemonic = "RustBuild",
     out_dir = "rust",
     requires_network = True,
     root_file = "@upstream_rust//:COPYRIGHT",
-    srcs = "@upstream_rust//:srcs",
+    stage = 1,
     target_compatible_with = [
         "@platforms//os:linux",
         "//platforms:zig",
     ],
+    tools = [
+        "cargo",
+        "clippy",
+        "rustfmt",
+    ],
+    upstream_repo = "https://github.com/rust-lang/rust.git",
     upstream_sha = COMMIT,
 )
 
