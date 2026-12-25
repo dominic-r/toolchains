@@ -1,4 +1,9 @@
 {
+  "bazelisk": {
+    "repo": "bazelbuild/bazelisk",
+    "sha": "c79cd8f11a03c36b22a53e67f10aa3d1ff7c8528",
+    "sha256": "3847071893072c34549e2a140938d303a2cff96614bb9710e4daf0c47374bf08"
+  },
   "buf": {
     "repo": "bufbuild/buf",
     "sha": "357966923b498369c3f45cd7e3e0c093f98a5118",
@@ -64,6 +69,11 @@
     "sha": "edbf639307eaa27dcf1ae38363f7032baaaed920",
     "sha256": "c0cf3b5c02e6013d28b0c3379d02d30943c8838c75c4baae1331fcaf80518283"
   },
+  "pnpm": {
+    "repo": "pnpm/pnpm",
+    "sha": "2b429dfe1d9c26aae2025040395f0711b2369c0e",
+    "sha256": "09eb011400356f901dcb42ed6ecb53ec3e4f19e33582ac6660dca0fe7daeea65"
+  },
   "protoc": {
     "repo": "protocolbuffers/protobuf",
     "sha": "b79e03025205c47871f021088bc632c70af9512c",
@@ -80,6 +90,11 @@
     "repo": "quickjs-ng/quickjs",
     "sha": "1be9d97be830a174ac53ff64fa3d819d264c62df",
     "sha256": "c557a3e5df12ad4d25919b6e09d850ec4e62ad43e7b6690a832d090a25c7bb51"
+  },
+  "rcodesign": {
+    "repo": "indygreg/apple-platform-rs",
+    "sha": "0ebbd2ef3b96d5adccc30b1cad4deea38cd735c4",
+    "sha256": "dacd653672c29873a64a3945206ddaaa8cd85d5c25b8efb318499f7a1966b402"
   },
   "restic": {
     "repo": "restic/restic",

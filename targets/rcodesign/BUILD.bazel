@@ -1,0 +1,52 @@
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
+load("@upstream_rcodesign//:commit.bzl", "COMMIT")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
+load("//bazel:rust.bzl", "tip_cargo_binary")
+
+exports_files(["upstream.BUILD"])
+
+tip_cargo_binary(
+    name = "rcodesign_bin",
+    bins = ["rcodesign"],
+    cargo_toml = "@upstream_rcodesign//:Cargo.toml",
+    package = "apple-codesign",
+    srcs = "@upstream_rcodesign//:srcs",
+)
+
+pkg_files(
+    name = "bin",
+    srcs = [":rcodesign_bin"],
+    attributes = pkg_attributes(mode = "0755"),
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "root",
+    srcs = ["@upstream_rcodesign//:licenses"],
+    attributes = pkg_attributes(mode = "0644"),
+    tags = ["manual"],
+)
+
+tip_archive(
+    name = "rcodesign",
+    srcs = [
+        ":bin",
+        ":root",
+    ],
+    check = {"glibc": "2.43"},
+    upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {
+            "run": [
+                "rcodesign",
+                "--version",
+            ],
+            "contains": "apple-codesign",
+        },
+    ],
+)
