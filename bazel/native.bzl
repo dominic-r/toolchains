@@ -46,7 +46,7 @@ def _native_toolchain_build_impl(ctx):
 
     input_sets = [
         depset([ctx.file.root_file]),
-        depset(ctx.files.srcs),
+        ctx.attr.srcs[DefaultInfo].files,
     ]
     if ctx.file.extra_root != None:
         input_sets.append(depset([ctx.file.extra_root]))
