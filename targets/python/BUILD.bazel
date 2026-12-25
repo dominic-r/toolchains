@@ -7,7 +7,37 @@ exports_files(["upstream.BUILD"])
 
 native_toolchain_build(
     name = "python_build",
-    kind = "python",
+    build_script = r"""
+stage_src
+cd "$WORK/src"
+./configure \
+  "--prefix=$STAGE" \
+  --disable-shared \
+  --with-ensurepip=install \
+  --disable-test-modules
+make -j"$JOBS"
+make install
+[ -e "$STAGE/bin/python" ] || ln -s python3 "$STAGE/bin/python"
+PREFIX_SHEBANG="#!$STAGE/bin/python"
+for f in "$STAGE/bin"/*; do
+  [ -f "$f" ] && [ ! -L "$f" ] || continue
+  IFS= read -r first_line < "$f" || true
+  case "$first_line" in
+    "$PREFIX_SHEBANG"*)
+      tmp="$WORK/shebang.tmp"
+      { printf '#!/usr/bin/env python3\n'; tail -n +2 "$f"; } > "$tmp"
+      chmod --reference="$f" "$tmp"
+      mv "$tmp" "$f"
+      ;;
+  esac
+done
+for py_dir in "$STAGE"/lib/python*; do
+  [ -d "$py_dir" ] || continue
+  rm -rf "$py_dir/test" "$py_dir/idlelib/idle_test" "$py_dir/tkinter/test" "$py_dir/unittest/test"
+done
+find "$STAGE" -type d -name __pycache__ -exec rm -rf {} +
+finish_out
+""",
     mnemonic = "PythonBuild",
     out_dir = "python",
     root_file = "@upstream_python//:LICENSE",

@@ -1,13 +1,21 @@
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
 load("@upstream_pgbouncer//:commit.bzl", "COMMIT")
-load("//bazel:archive.bzl", "tip_archive")
+load("//bazel:archive.bzl", "tip_archive", "tip_smoke")
 load("//bazel:native.bzl", "native_toolchain_build")
 
 exports_files(["upstream.BUILD"])
 
 native_toolchain_build(
     name = "pgbouncer_build",
-    kind = "pgbouncer",
+    build_script = """
+stage_src
+cd "$WORK/src"
+./autogen.sh
+./configure "--prefix=$STAGE" --with-openssl
+make -j"$JOBS" pgbouncer
+install -Dm 0755 pgbouncer "$STAGE/bin/pgbouncer"
+finish_out
+""",
     mnemonic = "PgBouncerBuild",
     out_dir = "pgbouncer",
     root_file = "@upstream_pgbouncer//:COPYRIGHT",
@@ -33,4 +41,13 @@ tip_archive(
     manifest_prefix = "pgbouncer",
     package_dir = "",
     upstream_ref = COMMIT,
+)
+
+tip_smoke(
+    name = "smoke",
+    archive = ":linux_amd64",
+    checks = [
+        {"file": "TOOLCHAIN_MANIFEST.json"},
+        {"run": ["bin/pgbouncer", "--version"], "contains": "PgBouncer"},
+    ],
 )

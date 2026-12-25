@@ -46,8 +46,10 @@
   },
   "llvm": {
     "repo": "llvm/llvm-project",
-    "sha": "1da2075471d930429069bba63849b1dd03f2524c",
-    "sha256": "08a0b8445d5a624fcc3d93966d391dfbdc863b05e419370f4d5f4884029397a5"
+    "tag": "llvmorg-23.1.8",
+    "tag_pattern": "^llvmorg-23\\.[0-9]+\\.[0-9]+$",
+    "sha": "8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3",
+    "sha256": "df3763d3af0437f90453bfce9eae5c97b4601e1561b769d678d179bdbefb6ef9"
   },
   "node": {
     "repo": "nodejs/node",

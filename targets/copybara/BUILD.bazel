@@ -9,9 +9,45 @@ native_toolchain_build(
     name = "copybara_build",
     boot_jdk_files = "@tip_jdk//:tree",
     boot_jdk_root = "@tip_jdk//:release",
-    kind = "copybara",
+    build_script = """
+if [ -n "$BOOT_JDK" ]; then
+  CLEAN_JDK="$WORK/clean-jdk"
+  mkdir -p "$CLEAN_JDK"
+  for e in "$BOOT_JDK"/*; do
+    b="$(basename "$e")"
+    case "$b" in BUILD|BUILD.bazel|WORKSPACE|WORKSPACE.bazel|MODULE.bazel|REPO.bazel) continue ;; esac
+    ln -s "$e" "$CLEAN_JDK/$b"
+  done
+  export JAVA_HOME="$CLEAN_JDK"
+  export PATH="$CLEAN_JDK/bin:$PATH"
+fi
+mkdir -p "$WORK/src"
+if [ -f "$SRC/upstream.tar.gz" ]; then
+  tar -xzf "$SRC/upstream.tar.gz" --strip-components=1 -C "$WORK/src"
+else
+  stage_src
+fi
+BAZEL_BIN="$(command -v bazel)"
+STARTUP=(--nosystem_rc --nohome_rc --host_jvm_args=-Djava.net.preferIPv4Stack=true "--output_base=$WORK/bazel-out")
+cleanup_copybara() {
+  (cd "$WORK/src" && "$BAZEL_BIN" "${STARTUP[@]}" shutdown) >/dev/null 2>&1 || true
+  rm -rf "$WORK"
+}
+trap cleanup_copybara EXIT
+BUILD_ARGS=(build)
+if [ -n "$NATIVE_CACHE" ]; then
+  mkdir -p "$NATIVE_CACHE/bazel-repo-cache"
+  BUILD_ARGS+=("--repository_cache=$NATIVE_CACHE/bazel-repo-cache")
+fi
+BUILD_ARGS+=(//java/com/google/copybara:copybara_deploy.jar)
+(cd "$WORK/src" && "$BAZEL_BIN" "${STARTUP[@]}" "${BUILD_ARGS[@]}")
+install -Dm 0644 "$WORK/src/bazel-bin/java/com/google/copybara/copybara_deploy.jar" "$STAGE/lib/copybara_deploy.jar"
+install -Dm 0644 "$WORK/src/LICENSE" "$STAGE/LICENSE"
+finish_out
+""",
     mnemonic = "CopybaraBuild",
     out_dir = "copybara",
+    requires_network = True,
     root_file = "@upstream_copybara//:upstream.tar.gz",
     srcs = "@upstream_copybara//:srcs",
     target_compatible_with = [

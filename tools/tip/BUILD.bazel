@@ -7,11 +7,6 @@ _SRCS = [
     "gobuild.go",
     "gomake.go",
     "main.go",
-    "nativebuild.go",
-    "nativebuild_jvm.go",
-    "nativebuild_llvm.go",
-    "nativebuild_unix.go",
-    "nativebuild_zig.go",
     "sign.go",
     "sign_http.go",
     "smoke.go",
@@ -22,7 +17,6 @@ _SRCS = [
 go_binary(
     name = "tip",
     srcs = _SRCS,
-    embedsrcs = ["rust_bootstrap.toml.tmpl"],
     pure = "on",
     visibility = ["//visibility:public"],
 )
@@ -33,7 +27,6 @@ go_test(
         "check_test.go",
         "gobuild_test.go",
         "gomake_test.go",
-        "nativebuild_test.go",
         "sign_test.go",
         "smoke_test.go",
         "stamp_test.go",
@@ -43,6 +36,5 @@ go_test(
         "@tip_go//:VERSION",
         "@tip_go//:tree",
     ],
-    embedsrcs = ["rust_bootstrap.toml.tmpl"],
     env = {"TIP_TEST_GO_VERSION_FILE": "$(rlocationpath @tip_go//:VERSION)"},
 )

@@ -5,16 +5,52 @@ load("//bazel:native.bzl", "native_toolchain_build")
 
 exports_files(["upstream.BUILD"])
 
+# Reuses the single cached LLVM 23.1.8 static dev prefix built by //targets/llvm:llvm_build.
+alias(
+    name = "zig_llvm",
+    actual = "//targets/llvm:llvm_dev",
+    tags = ["manual"],
+)
+
 native_toolchain_build(
     name = "zig_build",
-    extra_root = "@zig_llvm_src//:LICENSE.TXT",
-    extra_srcs = ["@zig_llvm_src//:srcs"],
-    kind = "zig",
+    build_script = r"""
+MAJOR="$(sed -n 's/^set(ZIG_VERSION_MAJOR[[:space:]]*\([0-9][0-9]*\))/\1/p' "$SRC/CMakeLists.txt" | head -n 1)"
+MINOR="$(sed -n 's/^set(ZIG_VERSION_MINOR[[:space:]]*\([0-9][0-9]*\))/\1/p' "$SRC/CMakeLists.txt" | head -n 1)"
+PATCH="$(sed -n 's/^set(ZIG_VERSION_PATCH[[:space:]]*\([0-9][0-9]*\))/\1/p' "$SRC/CMakeLists.txt" | head -n 1)"
+SHORT="${TIP_BUILD_REV:0:9}"
+ZIG_VER="${MAJOR:-0}.${MINOR:-18}.${PATCH:-0}-d5+${SHORT:-dev}"
+export PATH="$DEP_DIR/bin:$PATH"
+"$CMAKE" -G Ninja -S "$SRC" -B "$WORK/build" \
+  "-DCMAKE_MAKE_PROGRAM=$NINJA" \
+  "-DCMAKE_INSTALL_PREFIX=$WORK/zig-install" \
+  "-DCMAKE_PREFIX_PATH=$DEP_DIR" \
+  -DCMAKE_BUILD_TYPE=Release \
+  "-DCMAKE_C_COMPILER=$CC" \
+  "-DCMAKE_CXX_COMPILER=$CXX" \
+  "-DCMAKE_AR=$AR" \
+  -DZIG_STATIC_LLVM=ON \
+  -DZIG_USE_LLVM_CONFIG=ON \
+  -DZIG_TARGET_TRIPLE=x86_64-linux-gnu.2.41 \
+  -DZIG_TARGET_MCPU=baseline \
+  -DZIG_EXTRA_BUILD_ARGS=-Duse-zig-libcxx \
+  "-DZIG_VERSION=$ZIG_VER" \
+  "${CCACHE_CMAKE_FLAGS[@]}"
+"$NINJA" -C "$WORK/build" install
+install -Dm 0755 "$WORK/zig-install/bin/zig" "$STAGE/zig"
+cp -a "$WORK/zig-install/lib/zig" "$STAGE/lib"
+install -Dm 0644 "$SRC/LICENSE" "$STAGE/LICENSE"
+finish_out
+""",
+    dep_dir = ":zig_llvm",
     mnemonic = "ZigBuild",
     out_dir = "zig",
     root_file = "@upstream_zig//:LICENSE",
     srcs = "@upstream_zig//:srcs",
-    target_compatible_with = ["//platforms:zig"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "//platforms:zig",
+    ],
 )
 
 pkg_files(

@@ -7,7 +7,37 @@ exports_files(["upstream.BUILD"])
 
 native_toolchain_build(
     name = "llvm_tblgen",
-    kind = "llvm-tblgen",
+    build_script = r"""
+"$CMAKE" -G Ninja -S "$SRC/llvm" -B "$WORK/build" \
+  "-DCMAKE_MAKE_PROGRAM=$NINJA" \
+  -DCMAKE_BUILD_TYPE=Release \
+  "-DCMAKE_C_COMPILER=$CC" \
+  "-DCMAKE_CXX_COMPILER=$CXX" \
+  "-DCMAKE_ASM_COMPILER=$CC" \
+  "-DCMAKE_AR=$AR" \
+  -DLLVM_ENABLE_PROJECTS=clang \
+  "-DLLVM_TARGETS_TO_BUILD=X86;AArch64;WebAssembly" \
+  -DLLVM_ENABLE_ASSERTIONS=OFF \
+  -DLLVM_INCLUDE_TESTS=OFF \
+  -DLLVM_INCLUDE_EXAMPLES=OFF \
+  -DLLVM_INCLUDE_BENCHMARKS=OFF \
+  -DLLVM_INCLUDE_DOCS=OFF \
+  -DLLVM_INCLUDE_UTILS=OFF \
+  -DLLVM_ENABLE_ZLIB=OFF \
+  -DLLVM_ENABLE_ZSTD=OFF \
+  -DLLVM_ENABLE_LIBXML2=OFF \
+  -DLLVM_ENABLE_TERMINFO=OFF \
+  -DCLANG_INCLUDE_TESTS=OFF \
+  -DCLANG_INCLUDE_DOCS=OFF \
+  "${CCACHE_CMAKE_FLAGS[@]}"
+"$NINJA" -C "$WORK/build" llvm-tblgen clang-tblgen
+install -Dm 0755 "$WORK/build/bin/llvm-tblgen" "$STAGE/llvm-tblgen"
+install -Dm 0755 "$WORK/build/bin/clang-tblgen" "$STAGE/clang-tblgen"
+if [ -f "$WORK/build/bin/llvm-min-tblgen" ]; then
+  install -Dm 0755 "$WORK/build/bin/llvm-min-tblgen" "$STAGE/llvm-min-tblgen"
+fi
+finish_out
+""",
     mnemonic = "LLVMTblgenBuild",
     out_dir = "tblgen",
     root_file = "@upstream_llvm//:LICENSE.TXT",
@@ -18,10 +48,92 @@ native_toolchain_build(
     ],
 )
 
+# Unified source-built LLVM 23.1.8 (Clang + LLD + static runtimes + static dev prefix for Zig).
+# Produces both the slim runtime distribution (out_dir="llvm") and the full static dev prefix
+# with llvm-config + headers + libLLVM/libclang/liblld archives (extra_out_dir="llvm_dev")
+# in a single cached action so //targets/llvm and //targets/zig never compile LLVM twice.
 native_toolchain_build(
     name = "llvm_build",
+    build_script = r"""
+BUILTINS="$SRC/compiler-rt/lib/builtins"
+CPU_OBJ="$WORK/cpu_model.o"
+if [ -f "$BUILTINS/cpu_model/x86.c" ]; then
+  "$CC" -c -O2 -I "$BUILTINS" -o "$CPU_OBJ" "$BUILTINS/cpu_model/x86.c"
+elif [ -f "$BUILTINS/cpu_model.c" ]; then
+  "$CC" -c -O2 -I "$BUILTINS" -o "$CPU_OBJ" "$BUILTINS/cpu_model.c"
+else
+  echo "llvm: cpu_model source not found under $BUILTINS" >&2
+  exit 1
+fi
+TBLGEN_FLAGS=()
+if [ -f "$HOST_TOOL/llvm-tblgen" ]; then TBLGEN_FLAGS+=("-DLLVM_TABLEGEN=$HOST_TOOL/llvm-tblgen"); fi
+if [ -f "$HOST_TOOL/clang-tblgen" ]; then TBLGEN_FLAGS+=("-DCLANG_TABLEGEN=$HOST_TOOL/clang-tblgen"); fi
+"$CMAKE" -G Ninja -S "$SRC/llvm" -B "$WORK/build" \
+  "-DCMAKE_MAKE_PROGRAM=$NINJA" \
+  -DCMAKE_BUILD_TYPE=Release \
+  "-DCMAKE_INSTALL_PREFIX=$STAGE" \
+  "-DCMAKE_C_COMPILER=$CC" \
+  "-DCMAKE_CXX_COMPILER=$CXX" \
+  "-DCMAKE_ASM_COMPILER=$CC" \
+  "-DCMAKE_AR=$AR" \
+  "-DCMAKE_EXE_LINKER_FLAGS=-s $CPU_OBJ" \
+  "-DCMAKE_SHARED_LINKER_FLAGS=$CPU_OBJ" \
+  "-DLLVM_VERSION_SUFFIX=-d5-$TIP_RELEASE" \
+  "-DLLVM_ENABLE_PROJECTS=clang;lld" \
+  "-DLLVM_ENABLE_RUNTIMES=compiler-rt;libcxx;libcxxabi;libunwind" \
+  -DLLVM_DEFAULT_TARGET_TRIPLE=x86_64-unknown-linux-gnu \
+  -DLLVM_ENABLE_ASSERTIONS=OFF \
+  -DLLVM_INCLUDE_TESTS=OFF \
+  -DLLVM_INCLUDE_EXAMPLES=OFF \
+  -DLLVM_INCLUDE_BENCHMARKS=OFF \
+  -DLLVM_INCLUDE_DOCS=OFF \
+  -DLLVM_INCLUDE_UTILS=OFF \
+  -DLLVM_ENABLE_BINDINGS=OFF \
+  -DLLVM_ENABLE_LIBEDIT=OFF \
+  -DLLVM_ENABLE_LIBPFM=OFF \
+  -DLLVM_ENABLE_LIBXML2=OFF \
+  -DLLVM_ENABLE_OCAMLDOC=OFF \
+  -DLLVM_ENABLE_PLUGINS=OFF \
+  -DLLVM_ENABLE_TERMINFO=OFF \
+  -DLLVM_ENABLE_Z3_SOLVER=OFF \
+  -DLLVM_ENABLE_ZLIB=OFF \
+  -DLLVM_ENABLE_ZSTD=OFF \
+  -DCLANG_ENABLE_OBJC_REWRITER=ON \
+  -DCLANG_INCLUDE_DOCS=OFF \
+  -DCLANG_INCLUDE_TESTS=OFF \
+  -DLIBCXX_ENABLE_SHARED=OFF \
+  -DLIBCXX_ENABLE_STATIC=ON \
+  -DLIBCXXABI_ENABLE_SHARED=OFF \
+  -DLIBCXXABI_ENABLE_STATIC=ON \
+  -DLIBUNWIND_ENABLE_SHARED=OFF \
+  -DLIBUNWIND_ENABLE_STATIC=ON \
+  -DLIBCXX_USE_COMPILER_RT=ON \
+  -DLIBCXXABI_USE_COMPILER_RT=ON \
+  -DLIBCXXABI_USE_LLVM_UNWINDER=ON \
+  -DCOMPILER_RT_BUILD_SANITIZERS=OFF \
+  -DCOMPILER_RT_BUILD_XRAY=OFF \
+  -DCOMPILER_RT_BUILD_LIBFUZZER=OFF \
+  -DCOMPILER_RT_BUILD_PROFILE=OFF \
+  -DCOMPILER_RT_BUILD_MEMPROF=OFF \
+  -DCOMPILER_RT_BUILD_ORC=OFF \
+  -DCOMPILER_RT_BUILD_CTX_PROFILE=OFF \
+  "-DLLVM_DISTRIBUTION_COMPONENTS=clang;clang-resource-headers;lld;llvm-ar;llvm-objcopy;llvm-strip;llvm-ranlib;runtimes" \
+  "${TBLGEN_FLAGS[@]}" \
+  "${CCACHE_CMAKE_FLAGS[@]}"
+"$NINJA" -C "$WORK/build" install-distribution
+install -Dm 0644 "$SRC/LICENSE.TXT" "$STAGE/LICENSE.TXT"
+DESTDIR="$WORK/dev-destdir" "$NINJA" -C "$WORK/build" \
+  install-llvm-headers install-llvm-libraries install-cmake-exports \
+  install-clang-headers install-clang-libraries install-clang-cmake-exports \
+  install-lld-headers install-lld-libraries install-lld-cmake-exports \
+  llvm-config
+mv "$WORK/dev-destdir$STAGE"/* "$STAGE_EXTRA/"
+install -Dm 0755 "$WORK/build/bin/llvm-config" "$STAGE_EXTRA/bin/llvm-config"
+finish_out "$STAGE" "$OUT"
+finish_out "$STAGE_EXTRA" "$EXTRA_OUT"
+""",
+    extra_out_dir = "llvm_dev",
     host_tool = ":llvm_tblgen",
-    kind = "llvm",
     mnemonic = "LLVMBuild",
     out_dir = "llvm",
     root_file = "@upstream_llvm//:LICENSE.TXT",
@@ -30,6 +142,14 @@ native_toolchain_build(
         "@platforms//os:linux",
         "//platforms:zig",
     ],
+)
+
+filegroup(
+    name = "llvm_dev",
+    srcs = [":llvm_build"],
+    output_group = "extra",
+    tags = ["manual"],
+    visibility = ["//targets/zig:__pkg__"],
 )
 
 pkg_files(

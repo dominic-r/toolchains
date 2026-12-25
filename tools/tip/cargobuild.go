@@ -214,3 +214,25 @@ func cargoBaseEnv() []string {
 	}
 	return env
 }
+
+func withEnvOverride(env []string, key, val string) []string {
+	prefix := key + "="
+	out := make([]string, 0, len(env)+1)
+	for _, kv := range env {
+		if !strings.HasPrefix(kv, prefix) {
+			out = append(out, kv)
+		}
+	}
+	return append(out, prefix+val)
+}
+
+func prependPath(env []string, dir string) []string {
+	for i, kv := range env {
+		if strings.HasPrefix(kv, "PATH=") {
+			out := append([]string(nil), env...)
+			out[i] = "PATH=" + dir + string(os.PathListSeparator) + kv[5:]
+			return out
+		}
+	}
+	return append(env, "PATH="+dir)
+}

@@ -9,7 +9,24 @@ native_toolchain_build(
     name = "jdk_build",
     boot_jdk_files = "@tip_jdk//:tree",
     boot_jdk_root = "@tip_jdk//:release",
-    kind = "jdk",
+    build_script = """
+stage_src
+cd "$WORK/src"
+CFG_ARGS=(
+  --with-jvm-variants=server
+  --with-vendor-name=d5-internal
+  --with-vendor-url=https://d5c.dev
+  "--with-version-opt=d5-$TIP_RELEASE"
+  "--with-num-cores=$JOBS"
+  --disable-warnings-as-errors
+)
+if [ -n "$BOOT_JDK" ]; then CFG_ARGS+=("--with-boot-jdk=$BOOT_JDK"); fi
+bash configure "${CFG_ARGS[@]}"
+make images "JOBS=$JOBS"
+JDK_IMG="$WORK/src/build/linux-x86_64-server-release/images/jdk"
+[ -d "$JDK_IMG" ] || { echo "jdk: build did not produce images/jdk" >&2; exit 1; }
+finish_out "$JDK_IMG" "$OUT"
+""",
     mnemonic = "OpenJDK25Build",
     out_dir = "jdk",
     root_file = "@upstream_jdk//:LICENSE",

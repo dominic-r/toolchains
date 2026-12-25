@@ -7,16 +7,42 @@ exports_files(["upstream.BUILD"])
 
 native_toolchain_build(
     name = "git_build",
-    kind = "git",
+    build_script = r"""
+stage_src
+cd "$WORK/src"
+WITH_RUST_VAL=""
+if [ -n "$RUST_ROOT" ]; then WITH_RUST_VAL="YesPlease"; fi
+make -j"$JOBS" \
+  "prefix=$STAGE" \
+  RUNTIME_PREFIX=YesPlease \
+  'LDFLAGS=-Wl,-rpath,'\''$$ORIGIN/../lib'\'' -Wl,-rpath,'\''$$ORIGIN/../../lib'\''' \
+  NO_TCLTK=1 \
+  NO_GETTEXT=1 \
+  NO_PERL=1 \
+  NO_PYTHON=1 \
+  NO_SVN_TESTS=1 \
+  "WITH_RUST=$WITH_RUST_VAL" \
+  install
+mkdir -p "$STAGE/lib"
+for d in /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu /lib64 /usr/lib64; do
+  if [ -e "$d/libz.so.1" ]; then
+    cp -L "$d/libz.so.1" "$STAGE/lib/libz.so.1"
+    chmod 0755 "$STAGE/lib/libz.so.1"
+    break
+  fi
+done
+[ -f "$STAGE/lib/libz.so.1" ] || { echo "git: shared library libz.so.1 not found on host" >&2; exit 1; }
+finish_out
+""",
     mnemonic = "GitBuild",
     out_dir = "git",
     root_file = "@upstream_git//:COPYING",
     srcs = "@upstream_git//:srcs",
-    use_rust = True,
     target_compatible_with = [
         "@platforms//os:linux",
         "//platforms:zig",
     ],
+    use_rust = True,
 )
 
 pkg_files(

@@ -7,7 +7,52 @@ exports_files(["upstream.BUILD"])
 
 native_toolchain_build(
     name = "node_build",
-    kind = "node",
+    build_script = r"""
+stage_src
+cd "$WORK/src"
+python3 ./configure.py \
+  "--prefix=$STAGE" \
+  --dest-cpu=x64 \
+  --dest-os=linux \
+  --release-urlbase=https://toolchains.d5static.ca/node/
+make -j"$JOBS"
+make install
+# Replace JS CLI symlinks (npm, npx, corepack) with self-locating POSIX wrappers
+# because rules_pkg pkg_tar dereferences symlinks inside TreeArtifacts.
+python3 - "$STAGE" <<'PY'
+import os, re, sys
+stage = os.path.abspath(sys.argv[1])
+bin_dir = os.path.join(stage, "bin")
+safe_re = re.compile(r"^[A-Za-z0-9/._-]+$")
+for name in sorted(os.listdir(bin_dir)):
+    p = os.path.join(bin_dir, name)
+    if not os.path.islink(p):
+        continue
+    link = os.readlink(p)
+    if os.path.isabs(link):
+        raise SystemExit(f"refusing absolute node bin symlink {p} -> {link}")
+    resolved = os.path.normpath(os.path.join(bin_dir, link))
+    rel = os.path.relpath(resolved, stage).replace(os.sep, "/")
+    if rel == ".." or rel.startswith("../") or not safe_re.match(rel):
+        raise SystemExit(f"refusing escaping node bin symlink {p} -> {link}")
+    if not os.path.isfile(resolved) or os.path.splitext(resolved)[1].lower() not in (".js", ".mjs", ".cjs"):
+        continue
+    wrapper = (
+        "#!/bin/sh\nset -eu\nSCRIPT=\"$0\"\n"
+        "while [ -L \"$SCRIPT\" ]; do\n"
+        "  LINK=$(readlink \"$SCRIPT\")\n"
+        "  case \"$LINK\" in /*) SCRIPT=\"$LINK\" ;; *) SCRIPT=\"$(dirname \"$SCRIPT\")/$LINK\" ;; esac\n"
+        "done\n"
+        "BIN_DIR=$(CDPATH= cd -- \"$(dirname -- \"$SCRIPT\")\" && pwd)\n"
+        f"exec \"$BIN_DIR/node\" \"$BIN_DIR/../{rel}\" \"$@\"\n"
+    )
+    os.unlink(p)
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(wrapper)
+    os.chmod(p, 0o755)
+PY
+finish_out
+""",
     mnemonic = "NodeBuild",
     out_dir = "node",
     root_file = "@upstream_node//:LICENSE",

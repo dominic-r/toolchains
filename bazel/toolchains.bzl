@@ -3,7 +3,7 @@
 Zero hardcoded versions, URLs, or SHA-256 digests live in this file:
 - Self-hosted bootstrap toolchains (@tip_go, @tip_jdk, @tip_rust) are read directly
   from //:MANIFEST.json (auto-updated by the toolchains CI pipeline).
-- Pinned upstream build dependencies (@wasi_sdk, @leptonica_src, @zig_llvm_src) are
+- Pinned upstream build dependencies (@wasi_sdk, @leptonica_src) are
   read directly from //targets:deps.json (auto-updated by tip-updater bump).
 """
 
@@ -126,7 +126,6 @@ def _tip_deps_impl(rctx):
     rctx.file("deps.bzl", "\n".join([
         "LEPTONICA_VER = %r" % rctx.attr.leptonica_ver,
         "WASI_SDK_TAG = %r" % rctx.attr.wasi_sdk_tag,
-        "ZIG_LLVM_VER = %r" % rctx.attr.zig_llvm_ver,
         "",
     ]))
     rctx.file("BUILD.bazel", 'exports_files(["deps.bzl"])\n')
@@ -136,7 +135,6 @@ _tip_deps_repo = repository_rule(
     attrs = {
         "leptonica_ver": attr.string(mandatory = True),
         "wasi_sdk_tag": attr.string(mandatory = True),
-        "zig_llvm_ver": attr.string(mandatory = True),
     },
 )
 
@@ -245,51 +243,6 @@ _leptonica_repo = repository_rule(
     },
 )
 
-def _zig_llvm_impl(rctx):
-    rctx.download_and_extract(
-        url = rctx.attr.url,
-        sha256 = rctx.attr.sha256,
-        stripPrefix = rctx.attr.strip_prefix,
-    )
-    rctx.file("BUILD.bazel", """package(default_visibility = ["//visibility:public"])
-
-exports_files(["LICENSE.TXT"])
-
-filegroup(
-    name = "srcs",
-    srcs = glob(
-        [
-            "LICENSE.TXT",
-            "cmake/**",
-            "llvm/**",
-            "clang/**",
-            "lld/**",
-            "third-party/**",
-        ],
-        exclude = [
-            "BUILD.bazel",
-            "REPO.bazel",
-            "**/test/**",
-            "**/tests/**",
-            "**/unittests/**",
-            "**/docs/**",
-            "**/examples/**",
-            "**/benchmarks/**",
-        ],
-        allow_empty = True,
-    ),
-)
-""")
-
-_zig_llvm_repo = repository_rule(
-    implementation = _zig_llvm_impl,
-    attrs = {
-        "url": attr.string(mandatory = True),
-        "sha256": attr.string(mandatory = True),
-        "strip_prefix": attr.string(mandatory = True),
-    },
-)
-
 def _toolchains_impl(mctx):
     manifest = json.decode(mctx.read(Label("//:MANIFEST.json")))
     deps = json.decode(mctx.read(Label("//targets:deps.json")))
@@ -302,12 +255,10 @@ def _toolchains_impl(mctx):
 
     lep = deps["leptonica"]
     wasi = deps["wasi_sdk"]
-    zllvm = deps["zig_llvm"]
     _tip_deps_repo(
         name = "tip_deps",
         leptonica_ver = lep["version"],
         wasi_sdk_tag = wasi["tag"],
-        zig_llvm_ver = zllvm["version"],
     )
     _wasi_sdk_repo(
         name = "wasi_sdk",
@@ -321,12 +272,6 @@ def _toolchains_impl(mctx):
         url = lep["url"],
         sha256 = lep["sha256"],
         strip_prefix = lep["strip_prefix"],
-    )
-    _zig_llvm_repo(
-        name = "zig_llvm_src",
-        url = zllvm["url"],
-        sha256 = zllvm["sha256"],
-        strip_prefix = zllvm["strip_prefix"],
     )
     return mctx.extension_metadata(reproducible = True)
 

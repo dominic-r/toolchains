@@ -56,7 +56,6 @@ use_repo(
     "tip_jdk",
     "tip_rust",
     "wasi_sdk",
-    "zig_llvm_src",
 )
 
 # WASI preview 1 C/C++ toolchain for quickjs and tesseract.

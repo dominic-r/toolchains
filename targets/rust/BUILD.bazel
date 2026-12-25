@@ -7,16 +7,63 @@ exports_files(["upstream.BUILD"])
 
 native_toolchain_build(
     name = "rust_build",
-    kind = "rust",
+    build_script = r"""
+export PATH="$(dirname "$CMAKE"):$(dirname "$NINJA"):$PATH"
+RUST_SRC="$SRC"
+if [ -n "$UPSTREAM_SHA" ]; then
+  [[ "$UPSTREAM_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "rust: invalid upstream SHA $UPSTREAM_SHA" >&2; exit 1; }
+  RUST_SRC="$WORK/rust-src"
+  mkdir -p "$RUST_SRC"
+  SAFE_GIT=(-c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.allow=never -c protocol.https.allow=always)
+  (
+    cd "$RUST_SRC"
+    git "${SAFE_GIT[@]}" init -q
+    git "${SAFE_GIT[@]}" remote add origin https://github.com/rust-lang/rust.git
+    git "${SAFE_GIT[@]}" fetch --depth=1 origin "$UPSTREAM_SHA"
+    git "${SAFE_GIT[@]}" checkout --detach -q FETCH_HEAD
+    git "${SAFE_GIT[@]}" submodule update --init --recursive --depth=1
+  )
+fi
+cat > "$WORK/bootstrap.toml" <<EOF
+profile = "compiler"
+change-id = "ignore"
+
+[llvm]
+download-ci-llvm = false
+ninja = true
+assertions = false
+targets = "X86;AArch64;WebAssembly"
+experimental-targets = ""
+
+[build]
+target = ["x86_64-unknown-linux-gnu"]
+extended = true
+tools = ["cargo", "clippy", "rustfmt"]
+docs = false
+cargo-native-static = true
+description = "d5-internal ($TIP_RELEASE)"
+
+[rust]
+channel = "nightly"
+debuginfo-level = 0
+lld = true
+
+[install]
+prefix = "$STAGE"
+EOF
+(cd "$WORK" && python3 "$RUST_SRC/x.py" install --config "$WORK/bootstrap.toml" --stage 1)
+finish_out
+""",
     mnemonic = "RustBuild",
     out_dir = "rust",
+    requires_network = True,
     root_file = "@upstream_rust//:COPYRIGHT",
     srcs = "@upstream_rust//:srcs",
-    upstream_sha = COMMIT,
     target_compatible_with = [
         "@platforms//os:linux",
         "//platforms:zig",
     ],
+    upstream_sha = COMMIT,
 )
 
 pkg_files(
